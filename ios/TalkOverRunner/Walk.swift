@@ -23,6 +23,8 @@ struct Walk {
   private let maxRepeats: Int
   private let maxSilent: Int
   private let maxMoves: Int
+  /// Seconds to wait after each line, so that VoiceOver can finish speaking.
+  private let pause: Double
   /// The folder that keeps the screenshots, or nil.
   private let pictures: String?
 
@@ -31,6 +33,7 @@ struct Walk {
     maxRepeats = try parameters.number("MAX_REPEATS")
     maxSilent = try parameters.number("MAX_SILENT")
     maxMoves = try parameters.number("MAX_MOVES")
+    pause = try parameters.seconds("PAUSE")
     pictures = (try? parameters.text("PICTURES")).flatMap { $0.isEmpty ? nil : $0 }
   }
 
@@ -51,6 +54,7 @@ struct Walk {
     var index = 1
     steps = 1
     try write(first, on: screen, index: index)
+    try pauseAfterLine()
     var standstill = Standstill(heard: first.text)
     for _ in 0..<maxMoves {
       let move = try next(run.voiceOver.moveForward, after: standstill, on: screen)
@@ -62,6 +66,7 @@ struct Walk {
         if standstill.repeats == 0 { steps += 1 }
         try write(move, on: screen, index: index, repeats: standstill.repeats)
       }
+      try pauseAfterLine()
       if let reason = standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) { return reason }
     }
     return "limit"
@@ -80,6 +85,15 @@ struct Walk {
       if standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) != nil { return move }
     }
     throw Failure("VoiceOver did not reach the first element in \(limit) moves.")
+  }
+
+  /// In tenths of a second, so that a stop still ends the walk at once. Not part of a line's `seconds`.
+  private func pauseAfterLine() throws {
+    let end = Date(timeIntervalSinceNow: pause)
+    while Date() < end {
+      try run.check()
+      RunLoop.current.run(until: min(end, Date(timeIntervalSinceNow: 0.1)))
+    }
   }
 
   private func next(

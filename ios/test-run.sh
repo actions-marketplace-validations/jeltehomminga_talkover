@@ -223,6 +223,11 @@ refused "Unknown option: extra" walk --udid $A --bundle-id x extra
 for number in 0 -3 1.5 two; do
   refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
 done
+for number in 11 10.5 -1 .5 1e1 two; do
+  refused "--pause has to be a number of seconds from 0 to 10, not $number." walk --udid $A --bundle-id x --pause $number
+done
+refused "Usage:" walk --udid $A --bundle-id x --pause 11
+refused "Unknown option: --pause" audit --udid $A --bundle-id x --pause 2
 refused "Usage:" turn --udid $A
 refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
@@ -253,6 +258,7 @@ TALKOVER_MAX_REPEATS=5
 TALKOVER_MAX_SILENT=3
 TALKOVER_ORIENTATION=
 TALKOVER_OUTPUT=run/out.jsonl
+TALKOVER_PAUSE=0
 TALKOVER_PICTURES=
 TALKOVER_PID=n
 TALKOVER_STOP=run/stop
@@ -262,6 +268,10 @@ TEST_RUNNER_TALKOVER_MAX_MOVES=7 walk "$(tr A-F a-f <<< $A)" --max-repeats 5 && 
 check "the runner gets every parameter, none from the caller's environment; a UDID in small letters"
 (cd "$work" && walk $A --pictures shots) && [[ -d $work/shots ]] && parameters | grep -qx "TALKOVER_PICTURES=$(cd "$work" && pwd -P)/shots"
 check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
+for seconds in 0 2.5 10; do
+  walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
+  check "--pause $seconds: handed over as it was given, stdout byte for byte"
+done
 
 touch "$runner/TalkOver.xcodeproj/xcuserdata/state"
 walk $A && builds 1

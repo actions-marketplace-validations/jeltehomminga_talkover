@@ -93,6 +93,11 @@ struct Parameters {
     guard let number = Int(try text(name)) else { throw Failure("TALKOVER_\(name) is not a number.") }
     return number
   }
+
+  func seconds(_ name: String) throws -> Double {
+    guard let seconds = Double(try text(name)) else { throw Failure("TALKOVER_\(name) is not a number.") }
+    return seconds
+  }
 }
 
 struct Failure: LocalizedError {

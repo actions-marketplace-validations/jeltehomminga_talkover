@@ -16,7 +16,7 @@ setopt no_bg_nice   # zsh gives commands started with & a lower priority
 
 version=27.2 # of Xcode and iOS. On 27.0 VoiceOver breaks after it was turned off and on.
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
+usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
        $0 tree --udid <udid> --bundle-id <id>
        $0 turn --udid <udid> --orientation portrait|landscape
@@ -154,7 +154,7 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pictures)
+    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pause --pictures)
     required=(--udid --bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
@@ -183,7 +183,7 @@ case $command in
   *) fail "$usage" ;;
 esac
 shift
-typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --kinds ${(j:,:)kinds} --pictures '')
+typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --pause 0 --kinds ${(j:,:)kinds} --pictures '')
 while (($#)); do
   (($allowed[(Ie)$1])) || fail "Unknown option: $1"$'\n'"$usage"
   [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
@@ -198,6 +198,8 @@ done
 for name in --max-repeats --max-silent --max-moves; do
   [[ $option[$name] =~ '^[1-9][0-9]{0,8}$' ]] || fail "$name has to be a whole number from 1, not $option[$name]."
 done
+[[ $option[--pause] =~ '^([0-9](\.[0-9]+)?|10(\.0+)?)$' ]] ||
+  fail "--pause has to be a number of seconds from 0 to 10, not $option[--pause]."$'\n'"$usage"
 typeset -U asked=("${(@s:,:)option[--kinds]}") # quotes and @ keep an empty name, so that it is refused
 for name in "$asked[@]"; do
   (($kinds[(Ie)$name])) || fail "Unknown kind: \"$name\""$'\n'"$usage"
@@ -259,6 +261,7 @@ start() {
     TEST_RUNNER_TALKOVER_MAX_REPEATS=$option[--max-repeats] \
     TEST_RUNNER_TALKOVER_MAX_SILENT=$option[--max-silent] \
     TEST_RUNNER_TALKOVER_MAX_MOVES=$option[--max-moves] \
+    TEST_RUNNER_TALKOVER_PAUSE=$option[--pause] \
     TEST_RUNNER_TALKOVER_PICTURES=$pictures \
     TEST_RUNNER_TALKOVER_ORIENTATION=$option[--orientation] \
     TEST_RUNNER_TALKOVER_KINDS=${(j:,:)asked} \
