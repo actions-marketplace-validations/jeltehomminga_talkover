@@ -52,6 +52,6 @@ The docs are for everyone, also for people who use a screen reader:
 
 ## Pull requests
 
-Keep a pull request to one change. Say what changed and why, paste the output of `ios/test-run.sh`, and sign off every commit. If the pull request changes what a command prints, update the docs and [CHANGELOG.md](CHANGELOG.md) too.
+Keep a pull request to one change. Say what changed and why, paste the last lines of `ios/test-run.sh`, and sign off every commit. If the pull request changes what a command prints, update the docs and [CHANGELOG.md](CHANGELOG.md) too.
 
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md), not through an issue.

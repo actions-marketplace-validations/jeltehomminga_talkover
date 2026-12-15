@@ -24,10 +24,10 @@ On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2:
 ```sh
 git clone https://github.com/jeltehomminga/talkover && cd talkover
 UDID=$(xcrun simctl list devices booted | grep -m1 -oE '[0-9A-F-]{36}') && xcrun simctl launch "$UDID" com.apple.Preferences
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures ~/Desktop/settings-walk
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
 ```
 
-The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `~/Desktop/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
+The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
 
 ## Limits
 
@@ -93,7 +93,7 @@ examples/settings/         a walk of Apple's Settings app
 Each of these goes its own way with screen readers in tests. Thanks to the people who make them.
 
 - [VOFocus](https://github.com/marybm-dev/vofocus) also drives real VoiceOver through Apple's `XCUIVoiceOverService`, on a Simulator or a device. It checks focus order, focus that the app moves, announcements and the rotor, from a CLI or an MCP server.
-- [aloud](https://github.com/IRS-Public/aloud) collects accessibility evidence for Android, iOS and the web: screen reader transcripts, checks, screenshots, reports and a draft OpenACR. Its Android transcripts come from real TalkBack; on iOS they are computed, with real VoiceOver as an option.
+- [aloud](https://github.com/IRS-Public/aloud) collects accessibility evidence for Android, iOS and, as an experiment, the web: screen reader transcripts, checks, screenshots, reports and a draft OpenACR. Its Android transcripts come from real TalkBack; on iOS they are computed, with real VoiceOver as an option.
 - [Guidepup](https://www.guidepup.dev/) drives NVDA on Windows, Orca on Linux and VoiceOver on macOS with one API, from Jest, Playwright or a plain script.
 
 ## Contributing

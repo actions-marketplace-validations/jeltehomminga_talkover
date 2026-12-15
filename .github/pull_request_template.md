@@ -12,6 +12,6 @@
 ## Before you send it
 
 - [ ] Every commit is signed off (`git commit -s`), as CONTRIBUTING.md says.
-- [ ] The README and CHANGELOG.md say what changed for people who use TalkOver, if anything did.
+- [ ] The docs and CHANGELOG.md say what changed for people who use TalkOver, if anything did.
 - [ ] Pictures in the docs have alt text, and headings are real headings.
 - [ ] No private data in code, docs, lines or pictures.
