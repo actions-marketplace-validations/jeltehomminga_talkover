@@ -13,7 +13,7 @@ setopt no_bg_nice   # zsh gives commands started with & a lower priority
 
 version=27.2 # of Xcode and iOS. On 27.0 VoiceOver breaks after it was turned off and on.
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n]
+usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
        $0 tree --udid <udid> --bundle-id <id>
 The kinds, all by default: ${(j:, :)kinds}."
@@ -30,7 +30,7 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves)
+    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pictures)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
@@ -46,7 +46,7 @@ case $command in
   *) fail "$usage" ;;
 esac
 shift
-typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --kinds ${(j:,:)kinds})
+typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --kinds ${(j:,:)kinds} --pictures '')
 while (($#)); do
   (($allowed[(Ie)$1])) || fail "Unknown option: $1"$'\n'"$usage"
   [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
@@ -64,6 +64,7 @@ done
 udid=${(U)option[--udid]}
 [[ $udid =~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' ]] ||
   fail "$option[--udid] is not the UDID of a simulator. xcrun simctl list devices shows them."
+pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
 
 cd "${0:A:h}" || exit 1
 
@@ -77,7 +78,9 @@ found=$(xcrun simctl getenv "$udid" SIMULATOR_RUNTIME_VERSION 2>&1) ||
 # One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
 # until this script and xcodebuild are both gone, also after a kill -9 of this script.
 exec 9> "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock" || exit 1
-lockf -s -t 0 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
+# Up to 5 seconds: another tool may hold the lock for a moment.
+lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
+[[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 
 run=$(mktemp -d) || exit 1
 log=$run/xcodebuild.log
@@ -87,8 +90,9 @@ mkdir -p build
 exec 8> build/.lock || exit 1
 lockf -s 8
 product=(build/Build/Products/*.xctestrun(N))
+# Only the sources: the first build of a checkout adds folders to TalkOver.xcodeproj, and Xcode keeps user data there.
 if [[ $#product -ne 1 || ! -e build/.built ||
-  -n $(find TalkOver.xcodeproj TalkOverRunner -name xcuserdata -prune -o -newer build/.built -print) ]]; then
+  -n $(find TalkOver.xcodeproj/{project.pbxproj,xcshareddata} TalkOverRunner -newer build/.built -print) ]]; then
   say "Building the runner first."
   rm -f build/.built $product
   : > build/.started # becomes the stamp: an edit during the build has to count as newer
@@ -119,6 +123,7 @@ start() {
     TEST_RUNNER_TALKOVER_MAX_REPEATS=$option[--max-repeats] \
     TEST_RUNNER_TALKOVER_MAX_SILENT=$option[--max-silent] \
     TEST_RUNNER_TALKOVER_MAX_MOVES=$option[--max-moves] \
+    TEST_RUNNER_TALKOVER_PICTURES=$pictures \
     TEST_RUNNER_TALKOVER_KINDS=${(j:,:)asked} \
       /usr/bin/perl -MPOSIX=setsid -e 'setsid; exec @ARGV or die' \
       xcodebuild test-without-building -xctestrun "$product" -destination "platform=iOS Simulator,id=$udid" \

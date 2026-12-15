@@ -21,12 +21,15 @@ struct Walk {
   private let maxRepeats: Int
   private let maxSilent: Int
   private let maxMoves: Int
+  /// The folder that keeps the screenshots, or nil.
+  private let pictures: String?
 
   init(_ parameters: Parameters) throws {
     run = try Run("walk", parameters)
     maxRepeats = try parameters.number("MAX_REPEATS")
     maxSilent = try parameters.number("MAX_SILENT")
     maxMoves = try parameters.number("MAX_MOVES")
+    pictures = (try? parameters.text("PICTURES")).flatMap { $0.isEmpty ? nil : $0 }
   }
 
   func callAsFunction() throws {
@@ -38,24 +41,24 @@ struct Walk {
     let name = run.app.label
 
     try run.turnOff()
-    let screen = try Screen()
+    let screen = try Screen(pictures: pictures)
     try run.check()
     try run.voiceOver.enable()
 
     let first = try moveToFirst(appName: name, on: screen)
     var index = 1
     steps = 1
-    try write(first, index: index)
+    try write(first, on: screen, index: index)
     var standstill = Standstill(heard: first.text)
     for _ in 0..<maxMoves {
       let move = try next(run.voiceOver.moveForward, after: standstill, on: screen)
       standstill.add(move.text, moved: move.moved)
       if move.moved == false {
-        try write(move)
+        try write(move, on: screen)
       } else {
         index += 1
         if standstill.repeats == 0 { steps += 1 }
-        try write(move, index: index, repeats: standstill.repeats)
+        try write(move, on: screen, index: index, repeats: standstill.repeats)
       }
       if let reason = standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) { return reason }
     }
@@ -103,7 +106,7 @@ struct Walk {
   }
 
   /// Without an index it is a move that stayed.
-  private func write(_ move: Move, index: Int? = nil, repeats: Int = 0) throws {
+  private func write(_ move: Move, on screen: Screen, index: Int? = nil, repeats: Int = 0) throws {
     var fields: [(String, any Encodable)] = [("type", index == nil ? "stay" : "step")]
     if let index { fields.append(("index", index)) }
     fields.append(("utterance", move.text))
@@ -116,6 +119,7 @@ struct Walk {
     fields.append(("moved", move.moved))
     fields.append(("ring", move.ring))
     fields.append(("seconds", (move.seconds * 100).rounded() / 100))
+    if let name = try screen.keepLast() { fields.append(("picture", name)) }
     try run.output.write(fields)
   }
 }

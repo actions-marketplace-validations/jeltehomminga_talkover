@@ -15,7 +15,7 @@ Tried on the iPhone 18 Pro simulator only, upright. The ring is found at 3 pixel
 ## Commands
 
 ```sh
-ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n]
+ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
 ios/run.sh audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
 ios/run.sh tree  --udid <udid> --bundle-id <id>
 ```
@@ -27,24 +27,25 @@ ios/run.sh tree  --udid <udid> --bundle-id <id>
 | `--max-repeats` | 2 | Walk: how often the same text may come again in a row before the walk ends. Counts only moves with `"moved":null` |
 | `--max-silent` | 3 | Walk: how many moves in a row may give no speech before the walk ends. Counts only moves with `"moved":null` |
 | `--max-moves` | 200 | Walk: the most moves forward |
+| `--pictures` | | Walk: a folder that keeps the screenshots as PNG files, made when it is missing: `before.png` before VoiceOver comes on, and one for each `step` and `stay` line, named in its `picture` field. Without it no picture is written |
 | `--kinds` | all seven | Audit: which kinds to run, with commas and without spaces: `contrast`, `elementDetection`, `hitRegion`, `sufficientElementDescription`, `dynamicType`, `textClipped`, `trait` |
 
 - stdout has only JSON lines. The output of xcodebuild goes to a log file. Its path and all messages are on stderr.
 - Exit 0 when the command ran, also when a walk ended at a limit or when only some kinds of an audit could run. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build ends `run.sh` at once, with 128 plus the number of the signal.
-- The first run builds the runner, in 5 to 8 seconds. It builds again when a source file is newer than the build. The build is in `ios/build/`, which is not in git.
+- The first run builds the runner, in 5 to 8 seconds. It builds again when a source is newer than the build: `project.pbxproj`, the shared scheme or a file in `ios/TalkOverRunner/`. The build is in `ios/build/`, which is not in git.
 - One run at a time per simulator: see "The lock". Runs on two simulators at the same time work.
 - VoiceOver is off after every command, also when it was on before.
 - Do not run another UI test on the simulator during a run, nor a tool that can restart `testmanagerd`. `axe describe-ui` can.
-- `ios/test-run.sh` checks the runner without a simulator, in about 20 seconds: how the ring and the end of a walk are found, on drawn pictures, the form of the lines, and `run.sh` with fakes of Xcode's commands.
+- `ios/test-run.sh` checks the runner without a simulator, in about 30 seconds: how the ring and the end of a walk are found, on drawn pictures, the form of the lines, and `run.sh` with fakes of Xcode's commands.
 
-What stays behind: the app `dev.talkover.runner.xctrunner` on the simulator, the log in the temp folder, and an empty lock file per simulator. After an audit, also two models of Apple on the simulator, 42 MB.
+What stays behind: the app `dev.talkover.runner.xctrunner` on the simulator, the log in the temp folder, an empty lock file per simulator, and the pictures of a walk with `--pictures`. After an audit, also two models of Apple on the simulator, 42 MB.
 
 ## The lines
 
 Every command writes a `start` line first and an `end` line last:
 
 ```json
-{"type":"start","runner":"0.4.0","xcode":"27.2","ios":"27.2","bundleId":"com.example.app"}
+{"type":"start","runner":"0.5.0","xcode":"27.2","ios":"27.2","bundleId":"com.example.app"}
 ```
 
 If the runner crashes, there is no `end` line, and the exit code is 1.
@@ -72,6 +73,7 @@ If the runner crashes, there is no `end` line, and the exit code is 1.
 | `moved` | `true`: the ring is in another place. `false`: the ring and the screen are the same. `null`: the screen does not show it, for instance after a scroll. Step 1 comes from the last move back, so there it is `false` or `null` |
 | `ring` | The frame of VoiceOver's ring: the frame of its element, in points from the top left of the screen. `null` when there is no ring, when it is not clear which one is VoiceOver's, or when the Caption Panel covers its lower side |
 | `seconds` | How long Apple's call took. Information only |
+| `picture` | Only with `--pictures`: the file with the screenshot after this move, `001.png`, `002.png` and so on. On `stay` lines too |
 
 **`stay`**: a move forward after which VoiceOver was still in the same place. It has no `index`. VoiceOver sometimes loses a move, so the runner waits half a second and tries again. Two `stay` lines in a row with the same words are the end. Two elements with the same frame look the same: the second one is a `stay` line in other words.
 
@@ -92,7 +94,7 @@ If the runner crashes, there is no `end` line, and the exit code is 1.
 | 1 | Elements with a round shape of their own, and most elements of iOS | 3 pixels white, 6 black, 3 white | 3 pixels inside the outermost black pixel |
 | 2 | All others | 1 white, 1 grey (`808080`), 5 black, 1 half black | 5 pixels inside the outermost black pixel on the left and at the top, 2 on the right and at the bottom |
 
-In dark mode, black and white change places. The pictures stay in memory and are never written to disk. iOS's Caption Panel, the grey block at the bottom with VoiceOver's words, is found when VoiceOver comes on and left out of the pictures.
+In dark mode, black and white change places. Without `--pictures` the screenshots stay in memory and are never written to disk; with it, one at a time stays in memory until it is written. iOS's Caption Panel, the grey block at the bottom with VoiceOver's words, is found when VoiceOver comes on and left out of the pictures.
 
 ### An audit
 
@@ -143,7 +145,7 @@ What the tree does not have, because XCUITest does not give it: the heading of a
 "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$UDID.lock"
 ```
 
-It opens the file on descriptor 9 and takes the lock with `lockf -s -t 0 9`, a `flock(2)` lock, without waiting. A second run on the same simulator is refused. xcodebuild inherits the descriptor, so the lock holds until `run.sh` and xcodebuild are both gone, also after a `kill -9` of `run.sh`, while VoiceOver is still being turned off. The file stays.
+It opens the file on descriptor 9 and takes the lock with `lockf -s -t 5 9`, a `flock(2)` lock. It waits up to 5 seconds, so that another tool can hold the lock for a moment. Then a second run on the same simulator is refused. xcodebuild inherits the descriptor, so the lock holds until `run.sh` and xcodebuild are both gone, also after a `kill -9` of `run.sh`, while VoiceOver is still being turned off. The file stays.
 
 Another tool that should not work on the simulator during a run, or should keep TalkOver off it, can take the same lock:
 
@@ -167,6 +169,7 @@ lockf -k -t 0 "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$UDID.lock" my-command
 | `TALKOVER_BUNDLE_ID` | The app |
 | `TALKOVER_MAX_REPEATS`, `TALKOVER_MAX_SILENT`, `TALKOVER_MAX_MOVES` | For a walk |
 | `TALKOVER_KINDS` | For an audit, with commas |
+| `TALKOVER_PICTURES` | For a walk: the full path of the folder for the screenshots, or empty |
 
 | Test method | Work |
 |---|---|

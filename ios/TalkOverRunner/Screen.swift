@@ -1,37 +1,61 @@
 import XCTest
 
-/// Sees in screenshots where VoiceOver is. The pictures stay in memory: never write one down or attach it to the test.
+/// Sees in screenshots where VoiceOver is. With a folder for pictures it also keeps them there as PNG files.
 @MainActor
 final class Screen {
   private let statusBar: Double
   private let isDark = XCUIDevice.shared.appearance == .dark
+  private let pictures: URL?
   private var last: Sight
+  private var lastShot: XCUIScreenshot?
+  private var kept = 0
 
-  /// Call this before VoiceOver is on.
-  init() throws {
+  /// Call this before VoiceOver is on. With `pictures`, the screen as it is now goes there as `before.png`.
+  init(pictures: String?) throws {
     // The status bar belongs to SpringBoard and not to the app.
     let bar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
     let frame = bar.exists ? bar.frame : .zero
     statusBar = frame.minY == 0 && frame.height < 100 ? frame.height : 0
-    last = Sight(beforeVoiceOver: try Self.picture(isDark: isDark))
+    self.pictures = pictures.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    let (shot, picture) = try Self.shoot(isDark: isDark)
+    last = Sight(beforeVoiceOver: picture)
+    try keep(shot, as: "before.png")
   }
 
   func look() throws -> (moved: Bool?, ring: Ring?) {
-    let now = Sight(try Self.picture(isDark: isDark), after: last)
+    let (shot, picture) = try Self.shoot(isDark: isDark)
+    // Only one screenshot at a time stays in memory.
+    if pictures != nil { lastShot = shot }
+    let now = Sight(picture, after: last)
     defer { last = now }
     return (now.moved(since: last, statusBar: statusBar), now.ring)
   }
 
-  private static func picture(isDark: Bool) throws -> Picture {
+  /// Writes the screenshot of the last look as 001.png, 002.png and so on, and gives its name. Nil without a folder.
+  func keepLast() throws -> String? {
+    guard pictures != nil, let lastShot else { return nil }
+    kept += 1
+    let name = String(format: "%03d.png", kept)
+    try keep(lastShot, as: name)
+    return name
+  }
+
+  private func keep(_ shot: XCUIScreenshot, as name: String) throws {
+    guard let pictures else { return }
+    try autoreleasepool { try shot.pngRepresentation.write(to: pictures.appendingPathComponent(name)) }
+  }
+
+  private static func shoot(isDark: Bool) throws -> (XCUIScreenshot, Picture) {
     // Without the pool every screenshot of the walk stays in memory until the end.
     try autoreleasepool {
-      let image = XCUIScreen.main.screenshot().image
+      let shot = XCUIScreen.main.screenshot()
+      let image = shot.image
       // A turned screen has its pixels in another order: 0 finds no ring.
       let scale = image.imageOrientation == .up ? Int(image.scale) : 0
       guard let pixels = image.cgImage, let picture = Picture(pixels, scale: scale, isDark: isDark) else {
         throw Failure("A screenshot could not be read.")
       }
-      return picture
+      return (shot, picture)
     }
   }
 }

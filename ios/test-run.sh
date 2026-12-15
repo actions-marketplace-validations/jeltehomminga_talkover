@@ -1,5 +1,5 @@
 #!/bin/bash
-# Checks the runner without a simulator, in about 20 seconds: tests/main.swift, and run.sh as a copy next
+# Checks the runner without a simulator, in about 30 seconds: tests/main.swift, and run.sh as a copy next
 # to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
 # xcodebuild plays the Swift runner as README.md describes it.
 set -u
@@ -13,7 +13,7 @@ A=AAAAAAAA-0000-0000-0000-00000000000A # booted, iOS 27.2
 B=BBBBBBBB-0000-0000-0000-00000000000B # booted, iOS 27.2
 C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
 D=DDDDDDDD-0000-0000-0000-00000000000D # not booted
-mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/xcuserdata" "$runner/TalkOverRunner"
+mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/"{xcuserdata,xcshareddata} "$runner/TalkOverRunner"
 cp run.sh "$runner/"
 echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
 echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
@@ -72,7 +72,7 @@ if [[ $1 == build-for-testing ]]; then
     edit-during-build) echo edit >> TalkOverRunner/VoiceOverTests.swift ;;
     slow-build) sleep 1.5 ;;
   esac
-  mkdir -p build/Build/Products
+  mkdir -p build/Build/Products TalkOver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration
   touch build/Build/Products/Fake.xctestrun
   exit
 fi
@@ -226,7 +226,7 @@ check "the log on stderr holds the output of the build and of the walk"
 [[ $(ls "${log%/*}") == xcodebuild.log && $(cat "$FAKE/methods") == testWalk ]]
 check "only the log stays, and nothing turned VoiceOver off a second time"
 walk $A && printed && builds 1 && ! said "Building"
-check "second walk: no build, and no lock held by what the build left behind"
+check "second walk: no build, also after the folders that xcodebuild makes in the project, and no lock held"
 
 expected="TALKOVER_BUNDLE_ID=com.example.app
 TALKOVER_KINDS=contrast,elementDetection,hitRegion,sufficientElementDescription,dynamicType,textClipped,trait
@@ -234,12 +234,15 @@ TALKOVER_MAX_MOVES=200
 TALKOVER_MAX_REPEATS=5
 TALKOVER_MAX_SILENT=3
 TALKOVER_OUTPUT=run/out.jsonl
+TALKOVER_PICTURES=
 TALKOVER_PID=n
 TALKOVER_STOP=run/stop
 TALKOVER_XCODE=27.2"
 parameters() { sed -E -e 's/(PID=)[0-9]+$/\1n/' -e 's|=/.*/run\.[^/]*|=run|' "$FAKE/parameters"; }
 TEST_RUNNER_TALKOVER_MAX_MOVES=7 walk "$(tr A-F a-f <<< $A)" --max-repeats 5 && [[ $(parameters) == "$expected" ]]
 check "the runner gets every parameter, none from the caller's environment; a UDID in small letters"
+(cd "$work" && walk $A --pictures shots) && [[ -d $work/shots ]] && parameters | grep -qx "TALKOVER_PICTURES=$(cd "$work" && pwd -P)/shots"
+check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
 
 touch "$runner/TalkOver.xcodeproj/xcuserdata/state"
 walk $A && builds 1
@@ -287,12 +290,8 @@ check "five signals to the whole process group: the same, with one message"
 walk_on env
 kill -9 $pid
 wait $pid 2> /dev/null
-sleep 0.3 # a sleep that run.sh leaves behind holds the lock too
-"$runner/run.sh" walk --bundle-id x --udid $A > "$work/out" 2> "$work/err"
-[[ $? == 1 && ! -s $work/out ]] && said "already up" && voiceover $A 1
-check "kill -9 of run.sh: a new run is refused while VoiceOver goes off"
-wait_for voiceover $A 0 && wait_for free
-check "and then VoiceOver is off and the lock is free"
+walk $A && wait_for free && printed && voiceover $A 0
+check "kill -9 of run.sh: a new run waits until VoiceOver is off, then runs"
 export FAKE_MODE=""
 
 walk_on "${own_group[@]}"
@@ -317,7 +316,7 @@ echo "# More than one run"
 walk_on env
 "$runner/run.sh" walk --bundle-id x --udid $A > "$work/out2" 2> "$work/err2"
 [[ $? == 1 && ! -s $work/out2 ]] && grep -q "already up" "$work/err2" && voiceover $A 1 && kill -0 $pid
-check "a second run on the same simulator is refused, and the first goes on"
+check "a second run on the same simulator is refused after 5 seconds, and the first goes on"
 FAKE_STEPS=5 "$runner/run.sh" walk --bundle-id x --udid $B > "$work/out2" 2> "$work/err2"
 [[ $? == 0 ]] && cmp -s "$work/out2" "$FAKE/said-$B" && voiceover $B 0 && voiceover $A 1
 check "a run on another simulator goes on next to it"
@@ -325,6 +324,10 @@ kill $pid
 wait $pid
 printed && voiceover $A 0
 check "and the first still prints only its own lines"
+lockf -k "$FAKE/talkover-$A.lock" sleep 1 &
+held() { ! free; }
+wait_for held && walk $A && printed
+check "a run waits for a lock that another tool holds for a moment"
 
 echo "# A runner that fails"
 : > "$FAKE/methods"
