@@ -1,0 +1,239 @@
+// Checks Ring.swift and Standstill.swift on the Mac; test-run.sh builds and starts this.
+import CoreGraphics
+import Foundation
+
+typealias Drawing = (CGContext) -> Void
+
+var failed = false
+
+@MainActor
+func check(_ name: String, _ passed: Bool) {
+  print(passed ? "ok    \(name)" : "FAIL  \(name)")
+  if !passed { failed = true }
+}
+
+// Frames and radii are in points, the widths of lines in pixels.
+let screen = CGRect(x: 0, y: 0, width: 200, height: 200)
+let button = CGRect(x: 40, y: 50, width: 100, height: 44)
+let below = CGRect(x: 40, y: 120, width: 100, height: 44)
+
+func grey(_ white: Double, alpha: Double = 1) -> CGColor {
+  CGColor(srgbRed: white, green: white, blue: white, alpha: alpha)
+}
+let (black, white, red) = (grey(0), grey(1), CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+let yellow = CGColor(srgbRed: 1, green: 1, blue: 0, alpha: 1)
+
+func pixels(_ frame: CGRect) -> CGRect { frame.applying(CGAffineTransform(scaleX: 3, y: 3)) }
+
+/// Closed lines around a box, each from so many to so many pixels outside of it.
+func lines(_ box: CGRect, radius: Double, _ lines: [(Double, Double, CGColor)]) -> Drawing {
+  { context in
+    for (outer, inner, color) in lines {
+      for edge in [outer, inner] {
+        let corner = radius == 0 ? 0 : radius * 3 + edge
+        context.addPath(
+          CGPath(
+            roundedRect: box.insetBy(dx: -edge, dy: -edge), cornerWidth: corner, cornerHeight: corner, transform: nil))
+      }
+      context.setFillColor(color)
+      context.fillPath(using: .evenOdd)
+    }
+  }
+}
+
+// VoiceOver's two kinds of ring, as measured.
+func wideRing(_ frame: CGRect, dark: Bool = false, radius: Double = 8) -> Drawing {
+  let (line, edge) = dark ? (white, black) : (black, white)
+  return lines(pixels(frame), radius: radius, [(6, 3, edge), (3, -3, line), (-3, -6, edge)])
+}
+func narrowRing(_ frame: CGRect, dark: Bool = false) -> Drawing {
+  let (line, edge) = dark ? (1.0, 0.0) : (0.0, 1.0)
+  var box = pixels(frame)
+  box = CGRect(x: box.minX - 5, y: box.minY - 5, width: box.width + 7, height: box.height + 7)
+  return lines(
+    box, radius: 4,
+    [
+      (3, 2, grey(edge, alpha: 0.5)), (2, 1, grey(edge)), (1, 0, grey(128 / 255)), (0, -5, grey(line)),
+      (-5, -6, grey(line, alpha: 0.5)),
+    ])
+}
+func border(_ frame: CGRect) -> Drawing { lines(pixels(frame), radius: 8, [(0, -6, black)]) }
+func fill(_ frame: CGRect, _ color: CGColor = black) -> Drawing {
+  { context in
+    context.setFillColor(color)
+    context.fill([pixels(frame)])
+  }
+}
+
+@MainActor
+func picture(_ drawings: [Drawing], on background: CGColor = white, dark: Bool = false, height: Int = 600) -> Picture {
+  let context = CGContext(
+    data: nil, width: height == 600 ? 600 : 700, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  context.translateBy(x: 0, y: CGFloat(height))
+  context.scaleBy(x: 1, y: -1)
+  for draw in [fill(screen, background)] + drawings { draw(context) }
+  return Picture(context.makeImage()!, scale: 3, isDark: dark)!
+}
+
+func ring(_ frame: CGRect) -> Ring { Ring(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height) }
+
+extension Picture {
+  var clearRings: [Ring] { rings().filter(\.isClear).map(\.ring) }
+}
+
+print("# Every kind of ring, light and dark")
+let disc = CGRect(x: 70, y: 60, width: 60, height: 60)
+let wide = CGRect(x: 0, y: 50, width: 200, height: 44)
+for (name, frame, draw) in [
+  ("6 pixels", button, { wideRing(button, dark: $0) }),
+  ("6 pixels, a circle", disc, { wideRing(disc, dark: $0, radius: 30) }),
+  ("6 pixels, cut off", wide, { wideRing(wide, dark: $0) }),
+  ("5 pixels", button, { narrowRing(button, dark: $0) }),
+  ("5 pixels, cut off", wide, { narrowRing(wide, dark: $0) }),
+] as [(String, CGRect, (Bool) -> Drawing)] {
+  let found = [white, black, red].flatMap { color in
+    [false, true].map { picture([draw($0)], on: color, dark: $0).clearRings }
+  }
+  check(name, found.allSatisfy { $0 == [ring(frame)] })
+}
+let text = (0..<5).map { fill(CGRect(x: 50 + Double($0) * 15, y: button.maxY - 12, width: 3, height: 12)) }
+check("5 pixels, black text touches it", picture(text + [narrowRing(button)]).clearRings == [ring(button)])
+
+print("# No ring")
+for (name, drawings) in [
+  ("a line with a gap", [border(button), fill(CGRect(x: 70, y: 45, width: 40, height: 10), white)]),
+  ("a border of a red button", [fill(button.insetBy(dx: 1, dy: 1), red), border(button)]),
+  ("a border on light grey", [fill(screen, grey(0.95)), border(button)]),
+  ("a table", [border(button), fill(CGRect(x: 40, y: 64, width: 100, height: 2))]),
+  ("a line around the screen", [lines(pixels(screen), radius: 0, [(0, -6, black)])]),
+] as [(String, [Drawing])] {
+  check(name, picture(drawings).clearRings.isEmpty)
+}
+
+print("# Which ring is VoiceOver's, and whether it moved")
+@MainActor
+func look(_ drawings: [Drawing], after previous: Sight) -> Sight { Sight(picture(drawings), after: previous) }
+let empty = Sight(beforeVoiceOver: picture([]))
+for (name, element, draw) in [
+  ("bordered buttons, 6 pixels", border, { wideRing($0) }), ("bordered buttons, 5 pixels", border, { narrowRing($0) }),
+  ("black buttons, 5 pixels", { fill($0) }, { narrowRing($0) }),
+] as [(String, (CGRect) -> Drawing, (CGRect) -> Drawing)] {
+  let buttons = [element(button), element(below)]
+  let first = look(buttons + [draw(button)], after: Sight(beforeVoiceOver: picture(buttons)))
+  let second = look(buttons + [draw(below)], after: first)
+  check(
+    name, first.ring == ring(button) && second.ring == ring(below) && second.moved(since: first, statusBar: 0) == true)
+}
+check("none when two are new", look([wideRing(button), wideRing(below)], after: empty).ring == nil)
+check(
+  "none when a black button and a border scroll into view",
+  look([fill(button), narrowRing(button), border(below)], after: empty).ring == nil)
+check("none when a black button is new too", look([fill(button), narrowRing(button)], after: empty).ring == nil)
+
+func row(_ frame: CGRect, _ color: CGColor) -> Drawing { fill(frame.insetBy(dx: 10, dy: 10), color) }
+for (name, before, after, expected) in [
+  (
+    "only the status bar changes", [narrowRing(button)],
+    [narrowRing(button), fill(CGRect(x: 10, y: 5, width: 20, height: 10))], false
+  ),
+  (
+    "the list scrolls below the ring", [row(button, red), narrowRing(button)],
+    [row(button, grey(0.5)), narrowRing(button)], nil
+  ),
+  (
+    "the ring moves along with its row", [row(below, red), narrowRing(below)], [row(button, red), narrowRing(button)],
+    nil
+  ),
+] as [(String, [Drawing], [Drawing], Bool?)] {
+  let first = look(before, after: empty)
+  check(name, first.ring != nil && look(after, after: first).moved(since: first, statusBar: 20) == expected)
+}
+
+print("# With iOS's Caption Panel, from 160 down")
+func panel(word: Int) -> Drawing {
+  { context in
+    fill(CGRect(x: 0, y: 160, width: 200, height: 40), grey(0.2, alpha: 0.9))(context)
+    for index in 0..<8 {
+      fill(CGRect(x: 20 + index * 20, y: 170, width: 12, height: 20), index == word ? yellow : white)(context)
+    }
+  }
+}
+let (tab, nextTab) = (CGRect(x: 10, y: 140, width: 80, height: 36), CGRect(x: 110, y: 140, width: 80, height: 36))
+let covered = CGRect(x: 40, y: 166, width: 100, height: 30)
+for (name, app, from, to, expected, expectedRing) in [
+  ("another word is no move", [], button, button, false, ring(button)),
+  ("from one half covered element to the next", [], tab, nextTab, true, nil),
+  ("staying on a half covered element", [], tab, tab, false, nil),
+  ("from a half covered element to a covered one", [], tab, covered, nil, nil),
+  ("a half covered border is no ring", [border(CGRect(x: 20, y: 110, width: 160, height: 80))], covered, covered, nil, nil),
+] as [(String, [Drawing], CGRect, CGRect, Bool?, Ring?)] {
+  let first = look(app + [narrowRing(from), panel(word: 1)], after: Sight(beforeVoiceOver: picture(app)))
+  let clock = fill(CGRect(x: 10, y: 5, width: 20, height: 10))
+  let second = look(app + [clock, narrowRing(to), panel(word: 2)], after: first)
+  check(name, second.moved(since: first, statusBar: 20) == expected && second.ring == expectedRing)
+}
+let scrolling = [0.0, 5].map { y in
+  [row(button.offsetBy(dx: 0, dy: y), red), narrowRing(tab.offsetBy(dx: 0, dy: y)), panel(word: 1)]
+}
+let beforeScroll = look(scrolling[0], after: empty)
+check(
+  "a half covered element that scrolls is no move",
+  look(scrolling[1], after: beforeScroll).moved(since: beforeScroll, statusBar: 0) == nil)
+let bottom = CGRect(x: 0, y: 150, width: 200, height: 50)
+check("no panel: the ring of an element at the bottom", look([narrowRing(bottom)], after: empty).ring == ring(bottom))
+check(
+  "no panel: the screen was turned and turned back",
+  look([narrowRing(below)], after: Sight(picture([], height: 300), after: empty)).ring == ring(below))
+let bar = fill(CGRect(x: 0, y: 160, width: 200, height: 40))
+check(
+  "no panel: a dark bar that was there before",
+  look([bar, narrowRing(tab)], after: Sight(beforeVoiceOver: picture([bar]))).ring == ring(tab))
+check(
+  "no panel: a dark bar that comes later",
+  look([bar, narrowRing(tab)], after: look([narrowRing(button)], after: empty)).ring == ring(tab))
+for (name, change) in [
+  ("a light bar", fill(CGRect(x: 0, y: 160, width: 200, height: 40), grey(0.93))),
+  ("a sheet of 110 points", fill(CGRect(x: 0, y: 90, width: 200, height: 110))),
+  ("a block that is not as wide as the screen", fill(CGRect(x: 15, y: 160, width: 170, height: 40))),
+  ("something else changes right above it", { context in
+    fill(CGRect(x: 120, y: 150, width: 20, height: 10), red)(context)
+    panel(word: 1)(context)
+  }),
+] as [(String, Drawing)] {
+  check("no panel: \(name)", picture([change]).captionPanel(since: picture([])) == nil)
+}
+
+print("# The end of the walk: T moved, S stayed, N cannot be told, then what VoiceOver says")
+for (moves, expected) in [
+  ("TA TA TA SA SA", "stayed 5"), ("Tb Sb Sc Td Sd Sd", "stayed 6"), ("T- N- N- N-", "silent 4"),
+  ("Tb Sb Nb Sb Nb", "repeat 5"), ("TB NB SC NC ND TE SE SE", "stayed 8"),
+] {
+  var standstill = Standstill(heard: "A")
+  var ends: [String] = []
+  for (index, move) in moves.split(separator: " ").enumerated() {
+    standstill.add(
+      move.hasSuffix("-") ? nil : String(move.dropFirst()), moved: ["T": true, "S": false][move.prefix(1)])
+    if let reason = standstill.end(maxRepeats: 2, maxSilent: 3) { ends.append("\(reason) \(index + 1)") }
+  }
+  check("\(moves): \(expected)", ends.first == expected)
+}
+
+let standstill = Standstill(heard: "A")
+check(
+  "staying on a half covered element is sure only with the same words",
+  standstill.checked(false, text: "A", ring: nil) == false && standstill.checked(false, text: "B", ring: nil) == nil
+    && standstill.checked(false, text: "B", ring: ring(button)) == false)
+
+print("# The lines")
+let file = FileManager.default.temporaryDirectory.appending(path: "talkover-\(getpid()).jsonl")
+try Data().write(to: file)
+let noRing: Ring? = nil
+try JSONLines(path: file.path).write([("ring", Ring(x: 16, y: 170.666, width: 96, height: 0.5)), ("none", noRing)])
+check(
+  "an object keeps its order and has two decimals",
+  try String(contentsOf: file, encoding: .utf8)
+    == #"{"ring":{"x":16,"y":170.67,"width":96,"height":0.5},"none":null}"# + "\n")
+try FileManager.default.removeItem(at: file)
+
+exit(failed ? 1 : 0)

@@ -1,0 +1,143 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXFileReference section */
+		7A1C00000000000000000001 /* TalkOverRunner.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TalkOverRunner.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7A1C00000000000000000002 /* TalkOverRunner */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TalkOverRunner;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		7A1C00000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				7A1C00000000000000000002 /* TalkOverRunner */,
+				7A1C00000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7A1C00000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7A1C00000000000000000001 /* TalkOverRunner.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7A1C00000000000000000005 /* TalkOverRunner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A1C00000000000000000006 /* Build configuration list for PBXNativeTarget "TalkOverRunner" */;
+			buildPhases = (
+				7A1C00000000000000000007 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7A1C00000000000000000002 /* TalkOverRunner */,
+			);
+			name = TalkOverRunner;
+			productName = TalkOverRunner;
+			productReference = 7A1C00000000000000000001 /* TalkOverRunner.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7A1C00000000000000000008 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = 7A1C00000000000000000009 /* Build configuration list for PBXProject "TalkOver" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7A1C00000000000000000003;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7A1C00000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7A1C00000000000000000005 /* TalkOverRunner */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7A1C00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		7A1C0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7A1C0000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = dev.talkover.runner;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7A1C00000000000000000006 /* Build configuration list for PBXNativeTarget "TalkOverRunner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1C0000000000000000000B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7A1C00000000000000000009 /* Build configuration list for PBXProject "TalkOver" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1C0000000000000000000A /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7A1C00000000000000000008 /* Project object */;
+}

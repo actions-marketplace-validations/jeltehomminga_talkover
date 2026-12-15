@@ -1,0 +1,368 @@
+#!/bin/bash
+# Checks the runner without a simulator, in about 20 seconds: tests/main.swift, and run.sh as a copy next
+# to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
+# xcodebuild plays the Swift runner as docs/runner.md describes it.
+set -u
+cd "$(dirname "$0")" || exit 1
+
+work=$(mktemp -d)
+runner=$work/runner
+export FAKE=$work/fake # where the fakes keep their state
+export FAKE_MODE="" FAKE_STEPS=3
+A=AAAAAAAA-0000-0000-0000-00000000000A # booted, iOS 27.2
+B=BBBBBBBB-0000-0000-0000-00000000000B # booted, iOS 27.2
+C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
+D=DDDDDDDD-0000-0000-0000-00000000000D # not booted
+mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/xcuserdata" "$runner/TalkOverRunner"
+cp run.sh "$runner/"
+echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
+echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
+echo 27.2 > "$FAKE/xcode"
+touch "$FAKE/pids"
+
+cleanup() {
+  local pid
+  while read -r pid; do kill "$pid" 2> /dev/null; done < "$FAKE/pids"
+  rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+failed=0
+xcrun --sdk macosx swiftc -O -swift-version 6 TalkOverRunner/{JSONLines,Ring,Standstill}.swift tests/main.swift \
+  -o "$work/checks" && "$work/checks" || failed=1
+
+cat > "$work/bin/getconf" << 'END'
+#!/bin/bash
+echo "$FAKE" # the folder for the locks
+END
+
+cat > "$work/bin/mktemp" << 'END'
+#!/bin/bash
+exec /usr/bin/mktemp -d "$FAKE/run.XXXXXX"
+END
+
+cat > "$work/bin/xcrun" << 'END'
+#!/bin/bash
+case "$2 $3" in
+  "getenv C"*) echo 27.0 ;;
+  "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
+  "getenv "*) echo 27.2 ;;
+  "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
+esac
+END
+
+cat > "$work/bin/xcodebuild" << 'END'
+#!/bin/bash
+if [[ $1 == -version ]]; then
+  printf 'Xcode %s\nBuild version 27B52\n' "$(cat "$FAKE/xcode")"
+  exit
+fi
+echo $$ >> "$FAKE/pids"
+echo "fake xcodebuild $*"
+
+if [[ $1 == build-for-testing ]]; then
+  echo build >> "$FAKE/builds"
+  mkdir "$FAKE/building" || { echo "error: database is locked"; exit 65; } # two builds at once
+  trap 'rmdir "$FAKE/building"' EXIT
+  sleep 60 > /dev/null 2>&1 & # a service that a build leaves behind
+  echo $! >> "$FAKE/pids"
+  case $FAKE_MODE in
+    build-fails) echo "VoiceOverTests.swift:3:1: error: no such thing"; exit 65 ;;
+    edit-during-build) echo edit >> TalkOverRunner/VoiceOverTests.swift ;;
+    slow-build) sleep 1.5 ;;
+  esac
+  mkdir -p build/Build/Products
+  touch build/Build/Products/Fake.xctestrun
+  exit
+fi
+
+# test-without-building. The real one takes the prefix off too.
+for name in ${!TEST_RUNNER_@}; do
+  export "${name#TEST_RUNNER_}=${!name}"
+done
+while (($#)); do
+  case $1 in
+    -xctestrun) [[ -e $2 ]] || exit 66 ;;
+    -destination) udid=${2##*id=} ;;
+    -only-testing:TalkOverRunner/VoiceOverTests/*) method=${1##*/} ;;
+  esac
+  shift
+done
+echo "$method" >> "$FAKE/methods"
+if [[ $method == testTurnOff ]]; then
+  [[ $FAKE_MODE == crash-for-good ]] || echo 0 > "$FAKE/voiceover-$udid"
+  exit
+fi
+
+env | grep ^TALKOVER_ | sort > "$FAKE/parameters"
+say() {
+  printf '%s\n' "$1" | tee -a "$FAKE/said-$udid" >> "$TALKOVER_OUTPUT"
+}
+: > "$FAKE/said-$udid"
+say '{"type":"start","runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+if [[ $method == testAudit ]]; then
+  echo 0 > "$FAKE/voiceover-$udid"
+  end='"reason":"done"' count=issues
+else
+  echo 1 > "$FAKE/voiceover-$udid"
+  end='"reason":"stayed"' count=steps
+fi
+for ((step = 1; step <= FAKE_STEPS; step++)); do
+  sleep 0.1
+  if [[ -e $TALKOVER_STOP ]] || ! kill -0 "$TALKOVER_PID" 2> /dev/null; then
+    [[ $FAKE_MODE != crash-on-stop ]] || exit 65
+    end='"reason":"error","message":"stopped"'
+    break
+  fi
+  if [[ $method == testAudit ]]; then
+    say '{"type":"issue","kind":"contrast","summary":"Contrast failed","detail":"…","element":null}'
+    continue
+  fi
+  # Escapes, a letter of two bytes, and more than one sysread of text.
+  say "{\"type\":\"step\",\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
+  [[ $FAKE_MODE != crash* ]] || exit 65
+done
+[[ $FAKE_MODE != error ]] || end='"reason":"error","message":"The app \"x\" is not running."'
+if [[ $FAKE_MODE == incomplete ]]; then
+  say '{"type":"error","kind":"dynamicType","message":"no such thing"}'
+  end='"reason":"incomplete"'
+fi
+[[ $FAKE_MODE != slow-off ]] || sleep 1.5
+echo 0 > "$FAKE/voiceover-$udid"
+[[ $FAKE_MODE == no-end ]] || say "{\"type\":\"end\",$end,\"$count\":$((step - 1))}"
+END
+
+chmod +x "$work"/bin/*
+export PATH=$work/bin:$PATH
+
+check() { # prints how the command just before it went
+  if (($? == 0)); then
+    echo "ok    $1"
+  else
+    echo "FAIL  $1"
+    sed 's/^/      stderr: /' "$work/err"
+    failed=1
+  fi
+}
+
+walk() { # a walk of simulator $1, with further options
+  "$runner/run.sh" walk --bundle-id com.example.app --udid "$@" > "$work/out" 2> "$work/err"
+}
+
+audit() { # an audit of simulator $1, with further options
+  "$runner/run.sh" audit --bundle-id com.example.app --udid "$@" > "$work/out" 2> "$work/err"
+}
+
+walk_on() { # starts a long walk of simulator A with the command in front of it, and waits for VoiceOver
+  echo 0 > "$FAKE/voiceover-$A"
+  FAKE_STEPS=300 "$@" "$runner/run.sh" walk --bundle-id com.example.app --udid $A > "$work/out" 2> "$work/err" &
+  pid=$!
+  if ! wait_for voiceover $A 1; then
+    echo "FAIL  the walk did not start: $(cat "$work/err")"
+    exit 1
+  fi
+}
+
+wait_for() {
+  local try
+  for ((try = 0; try < 100; try++)); do
+    "$@" && return
+    sleep 0.05
+  done
+  return 1
+}
+
+voiceover() { [[ $(cat "$FAKE/voiceover-$1") == "$2" ]]; }
+free() { lockf -s -k -t 0 "$FAKE/talkover-$A.lock" true; }
+builds() { [[ $(grep -c build "$FAKE/builds" 2> /dev/null) == "$1" ]]; }
+said() { grep -q -F -- "$1" "$work/err"; }
+printed() { cmp -s "$work/out" "$FAKE/said-$A"; } # stdout is what the runner wrote, byte for byte
+own_group=(/usr/bin/perl -e 'setpgrp; exec @ARGV') # for a signal to the whole group, like Ctrl-C
+
+echo "# Refusals"
+refused() { # the words to expect, then the arguments
+  "$runner/run.sh" "${@:2}" > "$work/out" 2> "$work/err"
+  [[ $? == 1 && ! -s $work/out ]] && said "$1"
+  check "refused: run.sh ${*:2}"
+}
+refused "Usage:"
+refused "Usage:" run
+refused "Usage:" walk
+refused "Usage:" walk --udid $A
+refused "Usage:" walk --bundle-id x
+refused "--bundle-id needs a value" walk --udid $A --bundle-id
+refused "--udid needs a value" walk --udid --bundle-id x
+refused "Unknown option: --speed" walk --udid $A --bundle-id x --speed 2
+refused "Unknown option: --kinds" walk --udid $A --bundle-id x --kinds contrast
+refused "Unknown option: --max-moves" audit --udid $A --bundle-id x --max-moves 2
+refused 'Unknown kind: "nonsense"' audit --udid $A --bundle-id x --kinds contrast,nonsense
+refused 'Unknown kind: ""' audit --udid $A --bundle-id x --kinds contrast,
+refused "Unknown option: extra" walk --udid $A --bundle-id x extra
+for number in 0 -3 1.5 two; do
+  refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
+done
+refused "not the UDID of a simulator" walk --udid booted --bundle-id x
+refused "not booted or does not exist" walk --udid $D --bundle-id x
+refused "$C has iOS 27.0" walk --udid $C --bundle-id x
+echo 27.0 > "$FAKE/xcode"
+refused "needs Xcode 27.2. xcodebuild -version says: Xcode 27.0" walk --udid $A --bundle-id x
+echo 27.2 > "$FAKE/xcode"
+[[ ! -s $FAKE/pids ]]
+check "a refusal builds and starts nothing"
+
+echo "# A walk, and when it builds"
+cd /
+walk $A && printed && said "Building"
+check "first walk, from another folder: builds, stdout byte for byte, exit 0"
+log=$(sed -n 's/^Output of xcodebuild: //p' "$work/err")
+grep -q "fake xcodebuild build-for-testing" "$log" && grep -q "fake xcodebuild test-without-building" "$log"
+check "the log on stderr holds the output of the build and of the walk"
+[[ $(ls "${log%/*}") == xcodebuild.log && $(cat "$FAKE/methods") == testWalk ]]
+check "only the log stays, and nothing turned VoiceOver off a second time"
+walk $A && printed && builds 1 && ! said "Building"
+check "second walk: no build, and no lock held by what the build left behind"
+
+expected="TALKOVER_BUNDLE_ID=com.example.app
+TALKOVER_KINDS=contrast,elementDetection,hitRegion,sufficientElementDescription,dynamicType,textClipped,trait
+TALKOVER_MAX_MOVES=200
+TALKOVER_MAX_REPEATS=5
+TALKOVER_MAX_SILENT=3
+TALKOVER_OUTPUT=run/out.jsonl
+TALKOVER_PID=n
+TALKOVER_STOP=run/stop
+TALKOVER_XCODE=27.2"
+parameters() { sed -E -e 's/(PID=)[0-9]+$/\1n/' -e 's|=/.*/run\.[^/]*|=run|' "$FAKE/parameters"; }
+TEST_RUNNER_TALKOVER_MAX_MOVES=7 walk "$(tr A-F a-f <<< $A)" --max-repeats 5 && [[ $(parameters) == "$expected" ]]
+check "the runner gets every parameter, none from the caller's environment; a UDID in small letters"
+
+touch "$runner/TalkOver.xcodeproj/xcuserdata/state"
+walk $A && builds 1
+check "no build after a change in xcuserdata"
+touch "$runner/TalkOver.xcodeproj/project.pbxproj"
+FAKE_MODE=build-fails walk $A
+[[ $? == 1 && ! -s $work/out ]] && builds 2 && said "VoiceOverTests.swift:3:1: error: no such thing" && said "build failed"
+check "a build that fails: its errors on stderr, exit 1"
+FAKE_MODE=edit-during-build walk $A && builds 3
+check "the walk after a failed build builds again"
+walk $A && builds 4
+check "the walk after an edit during a build builds again"
+walk $A && builds 4
+check "and then no more"
+echo edit >> "$runner/TalkOverRunner/VoiceOverTests.swift"
+FAKE_MODE=slow-build "$runner/run.sh" walk --bundle-id x --udid $A > "$work/out" 2> "$work/err" &
+pid=$!
+wait_for builds 5
+kill $pid
+wait $pid 2> /dev/null
+[[ $? == 143 ]] && free
+check "SIGTERM during the build ends run.sh at once"
+walk $A && builds 6
+check "the walk after that waits for that build, and builds again"
+
+echo "# Every way out"
+for signal in INT TERM HUP; do
+  walk_on env
+  kill -$signal $pid
+  wait $pid
+  [[ $? == 1 ]] && voiceover $A 0 && free && printed && said "Turning VoiceOver off" && said "stopped"
+  check "SIG$signal during the walk: exit 1, VoiceOver off, lock free, end line printed"
+done
+
+export FAKE_MODE=slow-off
+walk_on "${own_group[@]}"
+for signal in INT INT TERM HUP INT; do
+  kill -$signal -- -$pid
+  sleep 0.2
+done
+wait $pid
+[[ $? == 1 && $(grep -c Stopping "$work/err") == 1 ]] && voiceover $A 0 && free && printed
+check "five signals to the whole process group: the same, with one message"
+
+walk_on env
+kill -9 $pid
+wait $pid 2> /dev/null
+sleep 0.3 # a sleep that run.sh leaves behind holds the lock too
+"$runner/run.sh" walk --bundle-id x --udid $A > "$work/out" 2> "$work/err"
+[[ $? == 1 && ! -s $work/out ]] && said "already up" && voiceover $A 1
+check "kill -9 of run.sh: a new run is refused while VoiceOver goes off"
+wait_for voiceover $A 0 && wait_for free
+check "and then VoiceOver is off and the lock is free"
+export FAKE_MODE=""
+
+walk_on "${own_group[@]}"
+[[ $(ps -o ppid= -p "$(tail -1 "$FAKE/pids")") -eq 1 ]]
+check "xcodebuild is not a descendant of run.sh"
+kill -9 -- -$pid
+wait $pid 2> /dev/null
+wait_for voiceover $A 0 && wait_for free
+check "kill -9 of the whole process group: VoiceOver off, lock free"
+
+walk_on /bin/bash -c '"$@"; true' caller
+kill -9 $pid
+wait $pid 2> /dev/null
+wait_for voiceover $A 0 && wait_for free && printed
+check "kill -9 of the caller: VoiceOver off, run.sh gone"
+
+FAKE_STEPS=300 "$runner/run.sh" walk --bundle-id x --udid $A 2> "$work/err" | head -1 > "$work/out"
+[[ ${PIPESTATUS[0]} == 1 && $(wc -l < "$work/out") -eq 1 ]] && voiceover $A 0 && free
+check "run.sh | head -1: one line, VoiceOver off"
+
+echo "# More than one run"
+walk_on env
+"$runner/run.sh" walk --bundle-id x --udid $A > "$work/out2" 2> "$work/err2"
+[[ $? == 1 && ! -s $work/out2 ]] && grep -q "already up" "$work/err2" && voiceover $A 1 && kill -0 $pid
+check "a second run on the same simulator is refused, and the first goes on"
+FAKE_STEPS=5 "$runner/run.sh" walk --bundle-id x --udid $B > "$work/out2" 2> "$work/err2"
+[[ $? == 0 ]] && cmp -s "$work/out2" "$FAKE/said-$B" && voiceover $B 0 && voiceover $A 1
+check "a run on another simulator goes on next to it"
+kill $pid
+wait $pid
+printed && voiceover $A 0
+check "and the first still prints only its own lines"
+
+echo "# A runner that fails"
+: > "$FAKE/methods"
+FAKE_MODE=crash walk $A
+[[ $? == 1 && $(tail -1 "$FAKE/methods") == testTurnOff ]] && printed && voiceover $A 0 && said "ended early"
+check "a crash with VoiceOver on: testTurnOff turns it off, exit 1"
+: > "$FAKE/methods"
+FAKE_MODE=crash-on-stop FAKE_STEPS=300 "$runner/run.sh" walk --bundle-id x --udid $A 2>&1 | head -1 > /dev/null
+[[ $(tail -1 "$FAKE/methods") == testTurnOff ]] && voiceover $A 0
+check "the same when nobody reads stdout and stderr any more"
+FAKE_MODE=crash-on-stop walk_on env
+echo edit >> "$runner/TalkOverRunner/VoiceOverTests.swift"
+FAKE_MODE=build-fails "$runner/run.sh" walk --bundle-id x --udid $B > "$work/out2" 2> "$work/err2"
+kill $pid
+wait $pid
+voiceover $A 0
+check "the same when another run has built in the meantime"
+walk $A
+FAKE_MODE=crash-for-good walk $A
+[[ $? == 1 ]] && said "VoiceOver is still on"
+check "VoiceOver that stays on: says so, exit 1"
+FAKE_MODE=no-end walk $A
+[[ $? == 1 ]] && said "ended early"
+check "no end line: exit 1"
+FAKE_MODE=error walk $A
+[[ $? == 1 ]] && printed && said 'The app "x" is not running.'
+check "an end line with an error: its message on stderr, exit 1"
+
+echo "# An audit"
+: > "$FAKE/methods"
+audit $A && printed && [[ $(cat "$FAKE/methods") == testAudit ]]
+check "an audit: stdout byte for byte, exit 0, and nothing but testAudit was started"
+audit $A --kinds trait,contrast,trait && parameters | grep -qx TALKOVER_KINDS=trait,contrast
+check "the runner gets the kinds as they were asked for, each one once"
+FAKE_MODE=incomplete audit $A && printed && said "The audit is incomplete."
+check "an audit of which a kind failed: says so on stderr, exit 0"
+: > "$work/out" # or the wait below may see the lines of the audit before this one
+FAKE_STEPS=300 "$runner/run.sh" audit --bundle-id x --udid $A > "$work/out" 2> "$work/err" &
+pid=$!
+wait_for grep -q issue "$work/out"
+kill -INT $pid
+wait $pid
+[[ $? == 1 ]] && free && printed && said "The audit ended with an error: stopped" && ! said "Turning VoiceOver off"
+check "SIGINT during an audit: exit 1, lock free, end line printed, and no word of VoiceOver"
+
+exit $failed

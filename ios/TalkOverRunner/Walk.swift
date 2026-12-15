@@ -1,0 +1,121 @@
+import XCTest
+
+/// Walks the screen that is showing with VoiceOver, from the first element to the last, and writes a line for every step.
+///
+/// Apple's service returns only what VoiceOver says. It does not say which element that is, or whether VoiceOver moved
+/// at all. The ring that VoiceOver draws around its element shows where it is, and so whether it moved. Where the ring
+/// cannot tell, the same text again means: did not move. That is wrong for neighbours that sound the same, and
+/// therefore every repeat on the way forward is written down.
+@MainActor
+struct Walk {
+  private struct Move {
+    /// `nil` when VoiceOver said nothing.
+    let text: String?
+    let seconds: Double
+    /// `nil` when the screen does not show it.
+    var moved: Bool?
+    let ring: Ring?
+  }
+
+  private let run: Run
+  private let maxRepeats: Int
+  private let maxSilent: Int
+  private let maxMoves: Int
+
+  init(_ parameters: Parameters) throws {
+    run = try Run("walk", parameters)
+    maxRepeats = try parameters.number("MAX_REPEATS")
+    maxSilent = try parameters.number("MAX_SILENT")
+    maxMoves = try parameters.number("MAX_MOVES")
+  }
+
+  func callAsFunction() throws {
+    var steps = 0
+    try run { try walk(steps: &steps) } results: { [("steps", steps)] }
+  }
+
+  private func walk(steps: inout Int) throws -> String {
+    let name = run.app.label
+
+    try run.turnOff()
+    let screen = try Screen()
+    try run.check()
+    try run.voiceOver.enable()
+
+    let first = try moveToFirst(appName: name, on: screen)
+    var index = 1
+    steps = 1
+    try write(first, index: index)
+    var standstill = Standstill(heard: first.text)
+    for _ in 0..<maxMoves {
+      let move = try next(run.voiceOver.moveForward, after: standstill, on: screen)
+      standstill.add(move.text, moved: move.moved)
+      if move.moved == false {
+        try write(move)
+      } else {
+        index += 1
+        if standstill.repeats == 0 { steps += 1 }
+        try write(move, index: index, repeats: standstill.repeats)
+      }
+      if let reason = standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) { return reason }
+    }
+    return "limit"
+  }
+
+  /// VoiceOver mostly starts on the first element, but an app or iOS can put it elsewhere. So go back until it stands
+  /// still, by the same rules as at the end. The first text has the app's name in it, "selected MyApp Home Button"; the
+  /// moves back give the plain text.
+  private func moveToFirst(appName: String, on screen: Screen) throws -> Move {
+    let limit = 200
+    let landing = try move(run.voiceOver.currentSpeech, on: screen).text?.replacingOccurrences(of: "\(appName) ", with: "")
+    var standstill = Standstill(heard: landing)
+    for _ in 0..<limit {
+      let move = try next(run.voiceOver.moveBackward, after: standstill, on: screen)
+      standstill.add(move.text, moved: move.moved)
+      if standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) != nil { return move }
+    }
+    throw Failure("VoiceOver did not reach the first element in \(limit) moves.")
+  }
+
+  private func next(
+    _ direction: () throws -> XCUIVoiceOverService.Output, after standstill: Standstill, on screen: Screen
+  ) throws -> Move {
+    // VoiceOver sometimes loses a move. Give it a moment before the next try.
+    if standstill.stays > 0 || standstill.repeats > 0 { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5)) }
+    try run.check()
+    try run.checkFront()
+    var move = try move(direction, on: screen)
+    move.moved = standstill.checked(move.moved, text: move.text, ring: move.ring)
+    return move
+  }
+
+  private func move(_ call: () throws -> XCUIVoiceOverService.Output, on screen: Screen) throws -> Move {
+    let start = ContinuousClock.now
+    var text: String?
+    do {
+      text = try call().utterance
+    } catch XCUIVoiceOverService.Error.noSpeech {
+      text = nil
+    }
+    let seconds = (ContinuousClock.now - start) / .seconds(1)
+    let (moved, ring) = try screen.look()
+    return Move(text: text, seconds: seconds, moved: moved, ring: ring)
+  }
+
+  /// Without an index it is a move that stayed.
+  private func write(_ move: Move, index: Int? = nil, repeats: Int = 0) throws {
+    var fields: [(String, any Encodable)] = [("type", index == nil ? "stay" : "step")]
+    if let index { fields.append(("index", index)) }
+    fields.append(("utterance", move.text))
+    if let text = move.text {
+      fields.append(("possiblyTruncated", text.utf16.count == 64))
+    } else {
+      fields.append(("error", "noSpeech"))
+    }
+    if repeats > 0 { fields.append(("repeat", repeats)) }
+    fields.append(("moved", move.moved))
+    fields.append(("ring", move.ring))
+    fields.append(("seconds", (move.seconds * 100).rounded() / 100))
+    try run.output.write(fields)
+  }
+}
