@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Walks the screen that is showing in a booted iOS Simulator with VoiceOver, runs Apple's accessibility
 # audit on it, or dumps its accessibility tree, and prints JSON lines; everything from xcodebuild goes to a
-# log file. README.md describes the lines, and how this script and the runner talk. The runner is built
-# first when its source has changed.
+# log file. `doctor` checks whether this Mac can do that. The site describes the lines (docs/src/content/docs/
+# json-output.md), and how this script and the runner talk (how-it-works.mdx). The runner is built first when
+# its source has changed.
 #
 # zsh, not bash: a command that a script starts with & ignores SIGINT from its first moment. bash cannot
 # trap a signal that was ignored at the start, zsh can.
@@ -19,6 +20,7 @@ usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-si
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
        $0 tree --udid <udid> --bundle-id <id>
        $0 turn --udid <udid> --orientation portrait|landscape
+       $0 doctor [--udid <udid>]
 The kinds, all by default: ${(j:, :)kinds}."
 
 # In a subshell: zsh ends a script when a write to a closed stderr fails, and we still have to turn VoiceOver off.
@@ -27,6 +29,125 @@ say() (print -r -- "$1" >&2)
 fail() {
   say "$1"
   exit 1
+}
+
+# The checks that a run and doctor share. Each one leaves what is wrong in $problem.
+check_udid() {
+  problem="$option[--udid] is not the UDID of a simulator. xcrun simctl list devices shows them."
+  [[ $udid =~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' ]]
+}
+
+check_xcode() {
+  found=$(xcodebuild -version 2>&1)
+  problem="The runner needs Xcode $version. xcodebuild -version says: $found"
+  [[ ${found%%$'\n'*} == "Xcode $version" ]]
+}
+
+check_simulator() {
+  found=$(xcrun simctl getenv "$udid" SIMULATOR_RUNTIME_VERSION 2>&1) || {
+    problem="Simulator $udid is not booted or does not exist. simctl says: $found"
+    return 1
+  }
+  problem="The runner needs a simulator with iOS $version. $udid has iOS $found."
+  [[ $found == "$version" ]]
+}
+
+lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
+
+# In the folder of this script. Only the sources: the first build of a checkout adds folders to
+# TalkOver.xcodeproj, and Xcode keeps user data there.
+needs_build() {
+  product=(build/Build/Products/*.xctestrun(N))
+  [[ $#product -ne 1 || ! -e build/.built ||
+    -n $(find TalkOver.xcodeproj/{project.pbxproj,xcshareddata} TalkOverRunner -newer build/.built -print) ]]
+}
+
+voiceover_on() {
+  [[ $(xcrun simctl spawn "$udid" defaults read com.apple.Accessibility VoiceOverTouchEnabled 2> /dev/null) == 1 ]]
+}
+
+# Whether this Mac can run TalkOver: one JSON line per check, then an end line. It changes nothing and holds no lock.
+doctor() {
+  local -a failed booted
+  local checks=0 name line header verdict
+  json() { # a JSON string
+    local text=${1//\\/\\\\}
+    text=${text//\"/\\\"}
+    text=${text//$'\n'/\\n}
+    text=${text//$'\t'/\\t}
+    print -rn -- "\"${text//[[:cntrl:]]/}\""
+  }
+  report() { # the name of the check, its exit status, what it found when it passed, when it failed, and the fix
+    local ok=true detail=$3 fix=
+    ((checks += 1))
+    if (($2)); then
+      ok=false detail=$4 fix=",\"fix\":$(json "$5")" failed+=($1)
+      say "$1: $4"$'\n'"  $5"
+    fi
+    print -r -- "{\"type\":\"check\",\"schemaVersion\":1,\"name\":\"$1\",\"ok\":$ok,\"detail\":$(json "$detail")$fix}"
+  }
+
+  found=$(sw_vers -productVersion 2> /dev/null)
+  report macos $? "macOS $found" "This is not macOS." "TalkOver runs only on a Mac: Xcode and the iOS Simulator need macOS."
+  for name in /bin/zsh jq lockf /usr/bin/perl; do
+    found=$(whence -p $name)
+    report ${name:t} $? "$found" "${name:t} is not there." \
+      "run.sh needs ${name:t}, which comes with macOS (jq since macOS 15). Put it back, or on PATH."
+  done
+  check_xcode
+  report xcode $? "${found%%$'\n'*}" "$problem" \
+    "Install Xcode $version and select it: sudo xcode-select --switch <your Xcode $version>.app"
+  xcrun simctl list runtimes 2>&1 | grep -q "^iOS $version "
+  report runtime $? "The iOS $version simulator runtime is installed." "No iOS $version simulator runtime is installed." \
+    "Install it in Xcode, under Settings, Components, or with xcodebuild -downloadPlatform iOS."
+
+  if [[ -n $option[--udid] ]]; then
+    check_udid && check_simulator
+    report simulator $? "$udid is booted, with iOS $version." "$problem" \
+      "Boot a simulator with iOS $version (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them."
+    (($failed[(Ie)simulator])) && udid=
+  else
+    for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
+      [[ $line == '-- '* ]] && header=$line
+      [[ $header == "-- iOS $version --" && $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1])
+    done
+    udid=${booted[1]}
+    (($#booted == 1)) || udid=
+    found="Booted with iOS $version: ${(j:, :)booted}."
+    (($#booted > 1)) && found+=" Give --udid to check the lock and VoiceOver of one of them."
+    (($#booted))
+    report simulator $? "$found" "No simulator with iOS $version is booted." \
+      "Boot an iPhone simulator with iOS $version: xcrun simctl boot <udid>. xcrun simctl list devices shows them."
+  fi
+  if [[ -n $udid ]]; then
+    line=$(lock)
+    [[ ! -e $line ]] || lockf -s -k -n -t 0 "$line" true
+    report lock $? "Free." "Taken: a run is up on $udid, or is still turning VoiceOver off." \
+      "Wait until that run ends. If none is up, lsof $line shows what holds the lock."
+    found="Off."
+    voiceover_on && found="On: a run is up, or one ended without turning it off. A walk and an audit turn it off first."
+    report voiceover 0 "$found"
+  fi
+
+  cd "${0:A:h}" || exit 1
+  found="Built, and newer than its sources."
+  needs_build && found="Not built for these sources: the next run builds it first, which takes 5 to 10 seconds."
+  report runner 0 "$found"
+  found=$(osascript -e 'output muted of (get volume settings)' 2> /dev/null)
+  case $found in
+    true) found="Muted. A walk still gives all of its text; only you do not hear VoiceOver." ;;
+    false) found="Not muted: VoiceOver speaks out loud on this Mac during a walk." ;;
+    *) found="Unknown: osascript cannot read the volume settings, for instance without a sound output." ;;
+  esac
+  report sound 0 "$found"
+
+  line= verdict=true
+  (($#failed)) && verdict=false
+  for name in $failed; do line+="${line:+,}\"$name\""; done
+  print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
+  (($#failed)) && fail "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
+  say "All $checks checks passed."
+  exit 0
 }
 
 command=$1
@@ -55,6 +176,10 @@ case $command in
     required=(--udid --orientation)
     stopping="The turn ends in a moment."
     ;;
+  doctor)
+    allowed=(--udid)
+    required=()
+    ;;
   *) fail "$usage" ;;
 esac
 shift
@@ -78,25 +203,21 @@ for name in "$asked[@]"; do
   (($kinds[(Ie)$name])) || fail "Unknown kind: \"$name\""$'\n'"$usage"
 done
 udid=${(U)option[--udid]}
-[[ $udid =~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' ]] ||
-  fail "$option[--udid] is not the UDID of a simulator. xcrun simctl list devices shows them."
+[[ $command == doctor ]] && doctor
+check_udid || fail "$problem"
 pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
 
 # One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
 # until this script and xcodebuild are both gone, also after a kill -9 of this script. Before the checks,
 # which take a second: a caller that turns the simulator back waits for this lock, so it must come first.
-exec 9> "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock" || exit 1
+exec 9> "$(lock)" || exit 1
 # Up to 5 seconds: another tool may hold the lock for a moment.
 lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
 
 cd "${0:A:h}" || exit 1
 
-found=$(xcodebuild -version 2>&1)
-[[ ${found%%$'\n'*} == "Xcode $version" ]] ||
-  fail "The runner needs Xcode $version. xcodebuild -version says: $found"
-found=$(xcrun simctl getenv "$udid" SIMULATOR_RUNTIME_VERSION 2>&1) ||
-  fail "Simulator $udid is not booted or does not exist. simctl says: $found"
-[[ $found == "$version" ]] || fail "The runner needs a simulator with iOS $version. $udid has iOS $found."
+check_xcode || fail "$problem"
+check_simulator || fail "$problem"
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 
@@ -107,10 +228,7 @@ say "Output of xcodebuild: $log"
 mkdir -p build
 exec 8> build/.lock || exit 1
 lockf -s 8
-product=(build/Build/Products/*.xctestrun(N))
-# Only the sources: the first build of a checkout adds folders to TalkOver.xcodeproj, and Xcode keeps user data there.
-if [[ $#product -ne 1 || ! -e build/.built ||
-  -n $(find TalkOver.xcodeproj/{project.pbxproj,xcshareddata} TalkOverRunner -newer build/.built -print) ]]; then
+if needs_build; then
   say "Building the runner first."
   rm -f build/.built $product
   : > build/.started # becomes the stamp: an edit during the build has to count as newer
@@ -168,10 +286,6 @@ copy() {
     result=$?
   done
   ((result == 3)) && stop # nobody reads our stdout any more
-}
-
-voiceover_on() {
-  [[ $(xcrun simctl spawn "$udid" defaults read com.apple.Accessibility VoiceOverTouchEnabled 2> /dev/null) == 1 ]]
 }
 
 : > "$run/out.jsonl"

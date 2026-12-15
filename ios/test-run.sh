@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 The TalkOver contributors
 # SPDX-License-Identifier: Apache-2.0
 # Checks the runner without a simulator, in about 30 seconds: tests/main.swift, and run.sh as a copy next
-# to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
-# xcodebuild plays the Swift runner as README.md describes it.
+# to a dummy project, with fakes of xcodebuild, xcrun, getconf, mktemp and osascript first on PATH. The fake
+# xcodebuild plays the Swift runner as docs/src/content/docs/json-output.md describes it.
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -17,6 +17,8 @@ C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
 D=DDDDDDDD-0000-0000-0000-00000000000D # not booted
 mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/"{xcuserdata,xcshareddata} "$runner/TalkOverRunner"
 cp run.sh "$runner/"
+mkdir -p "$work/checkout/bin" && cp ../bin/talkover "$work/checkout/bin/" && ln -s "$runner" "$work/checkout/ios"
+ln -s "$work/checkout/bin/talkover" "$work/bin/talkover" # as an installed command
 echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
 echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
 echo 27.2 > "$FAKE/xcode"
@@ -51,7 +53,15 @@ case "$2 $3" in
   "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
   "getenv "*) echo 27.2 ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
+  "list runtimes") echo "iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
+  "list devices") printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " \
+    "-- iOS 27.2 --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
 esac
+END
+
+cat > "$work/bin/osascript" << 'END'
+#!/bin/bash
+echo false # the Mac's sound is not muted
 END
 
 cat > "$work/bin/xcodebuild" << 'END'
@@ -102,14 +112,14 @@ say() {
   printf '%s\n' "$1" | tee -a "$FAKE/said-$udid" >> "$TALKOVER_OUTPUT"
 }
 : > "$FAKE/said-$udid"
-say '{"type":"start","runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+say '{"type":"start","schemaVersion":1,"runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
 if [[ $method == testTurn ]]; then
-  say "{\"type\":\"end\",\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
+  say "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
   exit
 fi
 if [[ $method == testTree ]]; then
-  say '{"type":"tree","root":{"type":"application","children":[]}}'
-  say '{"type":"end","reason":"done","elements":1}'
+  say '{"type":"tree","schemaVersion":1,"root":{"type":"application","children":[]}}'
+  say '{"type":"end","schemaVersion":1,"reason":"done","elements":1}'
   exit
 fi
 if [[ $method == testAudit ]]; then
@@ -127,21 +137,21 @@ for ((step = 1; step <= FAKE_STEPS; step++)); do
     break
   fi
   if [[ $method == testAudit ]]; then
-    say '{"type":"issue","kind":"contrast","summary":"Contrast failed","detail":"…","element":null}'
+    say '{"type":"issue","schemaVersion":1,"kind":"contrast","summary":"Contrast failed","detail":"…","element":null}'
     continue
   fi
   # Escapes, a letter of two bytes, and more than one sysread of text.
-  say "{\"type\":\"step\",\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
+  say "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
   [[ $FAKE_MODE != crash* ]] || exit 65
 done
 [[ $FAKE_MODE != error ]] || end='"reason":"error","message":"The app \"x\" is not running."'
 if [[ $FAKE_MODE == incomplete ]]; then
-  say '{"type":"error","kind":"dynamicType","message":"no such thing"}'
+  say '{"type":"error","schemaVersion":1,"kind":"dynamicType","message":"no such thing"}'
   end='"reason":"incomplete"'
 fi
 [[ $FAKE_MODE != slow-off ]] || sleep 1.5
 echo 0 > "$FAKE/voiceover-$udid"
-[[ $FAKE_MODE == no-end ]] || say "{\"type\":\"end\",$end,\"$count\":$((step - 1))}"
+[[ $FAKE_MODE == no-end ]] || say "{\"type\":\"end\",\"schemaVersion\":1,$end,\"$count\":$((step - 1))}"
 END
 
 chmod +x "$work"/bin/*
@@ -393,5 +403,18 @@ echo "# A turn"
 "$runner/run.sh" turn --orientation landscape --udid $A > "$work/out" 2> "$work/err" && printed &&
   [[ $(cat "$FAKE/methods") == testTurn ]] && parameters | grep -qx TALKOVER_ORIENTATION=landscape
 check "a turn, without an app: stdout byte for byte, exit 0, only testTurn, with the orientation"
+
+echo "# Doctor"
+"$runner/run.sh" doctor > "$work/out" 2> "$work/err" && ! grep -q '"ok":false' "$work/out" &&
+  ! grep -qv '^{"type":"[a-z]*","schemaVersion":1,' "$work/out" && grep -q '"name":"lock","ok":true' "$work/out" &&
+  [[ $(tail -1 "$work/out") == '{"type":"end","schemaVersion":1,"ok":true,'* ]] && said "checks passed"
+check "doctor, one booted simulator with iOS 27.2: every check passes, also its lock, schemaVersion 1 on every line, exit 0"
+echo 27.0 > "$FAKE/xcode"
+before=$(ls -l "$FAKE" "$runner")
+talkover doctor --udid $D > "$work/out" 2> "$work/err"
+[[ $? == 1 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
+  [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
+check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
+echo 27.2 > "$FAKE/xcode"
 
 exit $failed

@@ -28,10 +28,10 @@ The walk ended at the limit of 12 moves forward (`"reason":"limit"`), after 13 s
 
 ## How it was made
 
-On 2026-12-15, with TalkOver 0.6.0, Xcode 27.2 and an iPhone simulator with iOS 27.2:
+On 2026-12-16, with TalkOver 0.6.0 and its `schemaVersion`, Xcode 27.2 and an iPhone 18 Pro simulator with iOS 27.2:
 
 ```sh
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
+bin/talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
 ```
 
-[`lines.jsonl`](lines.jsonl) holds the JSON lines of this walk as `run.sh` wrote them, one per line. Each `step` line names its screenshot in `picture`; the pictures are not in the repo.
+[`lines.jsonl`](lines.jsonl) holds the JSON lines of this walk as `run.sh` wrote them, one per line. A walk the day before, without `schemaVersion`, gave the same 13 texts, and so did a walk with the Mac's sound muted. Each `step` line names its screenshot in `picture`; the pictures are not in the repo.

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A line of a TalkOver walk",
+  "description": "One line on stdout of `talkover walk` (ios/run.sh walk): a start line, step and stay lines, and an end line. Each is a JSON object with its keys in a fixed order, the order of `properties` below. A new field can come without a new schemaVersion, so a reader should skip keys it does not know; this schema refuses them, so that it changes when the lines do.",
+  "oneOf": [
+    { "$ref": "#/$defs/start" },
+    { "$ref": "#/$defs/step" },
+    { "$ref": "#/$defs/stay" },
+    { "$ref": "#/$defs/end" }
+  ],
+  "$defs": {
+    "start": {
+      "description": "The first line.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "start" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "runner": { "description": "The version of the runner, such as \"0.6.0\".", "type": "string" },
+        "xcode": { "description": "The version of Xcode. run.sh accepts only 27.2.", "type": "string" },
+        "ios": { "description": "The version of iOS in the simulator, as the runner reads it.", "type": "string" },
+        "bundleId": { "description": "The app that was walked.", "type": "string" }
+      },
+      "required": ["type", "schemaVersion", "runner", "xcode", "ios", "bundleId"],
+      "additionalProperties": false
+    },
+    "step": {
+      "description": "The first element, and every move forward after which VoiceOver was in another place, or the screen could not show where it was.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "step" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "index": { "description": "Counts the step lines, from 1.", "type": "integer", "minimum": 1 },
+        "utterance": { "$ref": "#/$defs/utterance" },
+        "possiblyTruncated": { "$ref": "#/$defs/possiblyTruncated" },
+        "error": { "$ref": "#/$defs/error" },
+        "repeat": {
+          "description": "Only when moved is null and the text is the same as on the line before: 1 the first time, then 2, and so on.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "moved": { "$ref": "#/$defs/moved" },
+        "ring": { "$ref": "#/$defs/ring" },
+        "seconds": { "$ref": "#/$defs/seconds" },
+        "picture": { "$ref": "#/$defs/picture" }
+      },
+      "required": ["type", "schemaVersion", "index", "utterance", "moved", "ring", "seconds"],
+      "allOf": [
+        { "$ref": "#/$defs/speech" },
+        { "if": { "required": ["repeat"] }, "then": { "properties": { "moved": { "const": null } } } }
+      ],
+      "additionalProperties": false
+    },
+    "stay": {
+      "description": "A move forward after which VoiceOver was still in the same place.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "stay" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "utterance": { "$ref": "#/$defs/utterance" },
+        "possiblyTruncated": { "$ref": "#/$defs/possiblyTruncated" },
+        "error": { "$ref": "#/$defs/error" },
+        "moved": { "description": "Always false on a stay line.", "const": false },
+        "ring": { "$ref": "#/$defs/ring" },
+        "seconds": { "$ref": "#/$defs/seconds" },
+        "picture": { "$ref": "#/$defs/picture" }
+      },
+      "required": ["type", "schemaVersion", "utterance", "moved", "ring", "seconds"],
+      "allOf": [{ "$ref": "#/$defs/speech" }],
+      "additionalProperties": false
+    },
+    "end": {
+      "description": "The last line.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "end" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "reason": {
+          "description": "Why the walk ended: VoiceOver stayed in the same place twice (stayed), said the same text --max-repeats times where the screen could not show a move (repeat), said nothing --max-silent times (silent), made --max-moves moves (limit), or something went wrong (error).",
+          "enum": ["stayed", "repeat", "silent", "limit", "error"]
+        },
+        "message": { "description": "Only with error: what went wrong.", "type": "string" },
+        "steps": {
+          "description": "The number of step lines without repeat. After an error, the number so far.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": ["type", "schemaVersion", "reason", "steps"],
+      "if": { "properties": { "reason": { "const": "error" } } },
+      "then": { "required": ["message"] },
+      "else": { "not": { "required": ["message"] } },
+      "additionalProperties": false
+    },
+    "schemaVersion": {
+      "description": "The shape of the line. It goes up when a field is renamed, removed, or changes its type or meaning.",
+      "type": "integer",
+      "const": 1
+    },
+    "utterance": {
+      "description": "What VoiceOver said, unchanged. null when it said nothing.",
+      "type": ["string", "null"]
+    },
+    "possiblyTruncated": {
+      "description": "Only when utterance is a string. true when the text is exactly 64 UTF-16 units long, where VoiceOver sometimes cuts a text off.",
+      "type": "boolean"
+    },
+    "error": {
+      "description": "Only when utterance is null: Apple's name for silence.",
+      "const": "noSpeech"
+    },
+    "speech": {
+      "description": "A line has possiblyTruncated when VoiceOver said something, and error when it said nothing; never both.",
+      "type": "object",
+      "if": { "properties": { "utterance": { "type": "string" } } },
+      "then": { "required": ["possiblyTruncated"], "not": { "required": ["error"] } },
+      "else": { "required": ["error"], "not": { "required": ["possiblyTruncated"] } }
+    },
+    "moved": {
+      "description": "true: VoiceOver is in another place. false: the ring and the screen are the same. null: the screen cannot show it, for instance after a scroll. On step 1 it is false or null, because step 1 comes from the last move back.",
+      "type": ["boolean", "null"]
+    },
+    "ring": {
+      "description": "The frame that VoiceOver's ring is around. null when there is no ring, when it is not clear which shape is VoiceOver's, when the Caption Panel covers its lower side, or on a screen that is not 3 pixels per point or is turned.",
+      "oneOf": [{ "$ref": "#/$defs/frame" }, { "type": "null" }]
+    },
+    "frame": {
+      "description": "In points, from the top left of the screen, with at most two decimals.",
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      },
+      "required": ["x", "y", "width", "height"],
+      "additionalProperties": false
+    },
+    "seconds": {
+      "description": "How long Apple's call took, with at most two decimals. For information only.",
+      "type": "number",
+      "minimum": 0
+    },
+    "picture": {
+      "description": "Only with --pictures: the file of the screenshot after this move, in the folder of the pictures.",
+      "type": "string",
+      "pattern": "^[0-9]{3,}\\.png$"
+    }
+  }
+}

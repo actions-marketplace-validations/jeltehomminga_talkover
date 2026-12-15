@@ -29,11 +29,13 @@ ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 
 
 The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
 
+When something does not work, run `bin/talkover doctor --udid "$UDID"` first. It checks this Mac, Xcode, the simulator and the tools in a second or two, says what to fix, and changes nothing.
+
 ## Limits
 
 - **Simulator only.** No walks on a device.
 - **macOS only, with Xcode 27.2 and iOS 27.2.** On iOS 27.0, VoiceOver breaks after it was turned off and on.
-- **It plays aloud.** VoiceOver speaks through the Mac's sound during every walk.
+- **It plays aloud.** VoiceOver speaks through the Mac's sound during every walk. With the sound muted you hear nothing, and the walk gives the same text.
 - **Text can be cut at 64 characters.** The text that VoiceOver gives a test is sometimes cut there. Every text of exactly 64 UTF-16 units gets `"possiblyTruncated":true`, because TalkOver cannot tell a cut text from one of that length.
 - **VoiceOver sometimes gets stuck on screens that scroll**, and the walk ends before the end of the screen.
 - **One run per simulator at a time**: a walk, an audit, a tree or a turn. Runs on two simulators at once work.
@@ -48,9 +50,10 @@ ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent 
 ios/run.sh audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
 ios/run.sh tree  --udid <udid> --bundle-id <id>
 ios/run.sh turn  --udid <udid> --orientation portrait|landscape
+ios/run.sh doctor [--udid <udid>]
 ```
 
-A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, and a turn turns the simulator. stdout has only JSON lines; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
+`bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
 
 `run.sh` leaves the log of xcodebuild in a temp folder, and says its path on stderr. After a `kill -9` of `run.sh`, that folder also keeps `out.jsonl`, with the lines.
 
@@ -80,12 +83,15 @@ The full documentation is on [the TalkOver site](https://jeltehomminga.github.io
 ## Layout
 
 ```
-ios/run.sh                 the command
+bin/talkover               the command, which hands everything to ios/run.sh
+ios/run.sh                 the walk, the other commands and doctor
 ios/test-run.sh            the checks without a simulator
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
 ios/TalkOver.xcodeproj     the UI-test bundle dev.talkover.runner
 ios/TalkOverRunner/        its Swift files
 examples/settings/         a walk of Apple's Settings app
+schema/walk.schema.json    the JSON Schema of a walk's lines
+docs/                      the site
 ```
 
 ## Related tools
