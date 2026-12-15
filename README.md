@@ -27,7 +27,7 @@ ios/run.sh tree  --udid <udid> --bundle-id <id>
 | `--max-repeats` | 2 | Walk: how often the same text may come again in a row before the walk ends. Counts only moves with `"moved":null` |
 | `--max-silent` | 3 | Walk: how many moves in a row may give no speech before the walk ends. Counts only moves with `"moved":null` |
 | `--max-moves` | 200 | Walk: the most moves forward |
-| `--pictures` | | Walk: a folder that keeps the screenshots as PNG files, made when it is missing; files already in it stay: `before.png` before VoiceOver comes on, and one for each `step` and `stay` line, named in its `picture` field. Without it no picture is written |
+| `--pictures` | | Walk: a folder that keeps the screenshots as PNG files, made when it is missing: `before.png` before VoiceOver comes on, and one for each `step` and `stay` line, named in its `picture` field. Pictures of an earlier walk with the same names are replaced, others stay. Without it no picture is written |
 | `--kinds` | all seven | Audit: which kinds to run, with commas and without spaces: `contrast`, `elementDetection`, `hitRegion`, `sufficientElementDescription`, `dynamicType`, `textClipped`, `trait` |
 
 - stdout has only JSON lines. The output of xcodebuild goes to a log file. Its path and all messages are on stderr.
