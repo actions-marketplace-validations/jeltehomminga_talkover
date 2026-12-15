@@ -1,0 +1,21 @@
+---
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+import Default from '@astrojs/starlight/components/Search.astro';
+---
+
+<Default {...Astro.props} />
+
+{/* The shown shortcut is part of the button's visible text, so its name says it too (WCAG 2.5.3). */}
+<script is:inline>
+  (() => {
+    const button = document.querySelector('button[data-open-modal]');
+    const keys = button?.querySelectorAll('kbd kbd');
+    // On a narrow screen the hint is hidden, and the name stays "Search".
+    if (!button || !keys?.length || !button.querySelector('kbd').offsetWidth) return;
+    // Spaces, which flex layout does not draw, keep "Search Ctrl K" three words in the text.
+    button.querySelectorAll('kbd').forEach((key) => key.before(' '));
+    const shortcut = [...keys].map((key) => key.textContent).join(' ');
+    button.setAttribute('aria-label', `${button.getAttribute('aria-label')} ${shortcut}`);
+  })();
+</script>

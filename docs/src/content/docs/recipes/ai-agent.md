@@ -1,0 +1,99 @@
+---
+title: An AI agent
+description: Let an AI agent with a shell run a VoiceOver walk and read the JSON lines it prints.
+---
+
+An agent that can run shell commands can run TalkOver itself and read what VoiceOver said. This page is what the agent needs to know.
+
+## Run the walk
+
+The app runs on a booted simulator with iOS 27.2, on the screen to read. The [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/) recipes show how to get there. TalkOver brings the app to the front and does not restart it. From a clone of TalkOver:
+
+```sh
+set -o pipefail
+ios/run.sh walk --udid "$UDID" --bundle-id com.example.basket | tee walk.jsonl
+echo "exit $?"
+```
+
+`tee` keeps the lines in a file, so the agent can read them again without a second walk. `set -o pipefail` makes `$?` the exit code of `run.sh`, not of `tee`.
+
+## What comes out
+
+- stdout has only JSON lines. Messages, such as "Building the runner first." and the path of the xcodebuild log, go to stderr. So `walk.jsonl` holds JSON lines and nothing else.
+- The first run builds the runner, in 5 to 8 seconds.
+- Exit 0: the walk ran, also when it ended at a limit.
+- Exit 1: it could not run, ended with an error, or was stopped. stderr says why.
+- Exit 128 plus the number of a signal: a signal ended it during the checks or the build.
+
+## Read the end line first
+
+```sh
+jq -c 'select(.type == "end")' walk.jsonl
+```
+
+For the walk of Apple's Settings app, it prints:
+
+```json
+{"type":"end","reason":"limit","steps":13}
+```
+
+| `reason` | What it means |
+|---|---|
+| `stayed` | VoiceOver stayed in the same place twice in a row, with the same words |
+| `repeat` | The same text came `--max-repeats` times more (2 by default), where the screen could not show a move |
+| `silent` | `--max-silent` moves in a row gave no speech (3 by default), where the screen could not show a move |
+| `limit` | The walk reached `--max-moves` (200 by default). The screen may go on |
+| `error` | The walk broke off. `message` says why |
+
+No `end` line with exit 1 means that the runner crashed. With exit 128 plus a signal number, a signal ended `run.sh` before the runner started.
+
+## Read the steps
+
+- A `step` line is a place where VoiceOver stopped, numbered by `index`. `utterance` is what it said, unchanged.
+- `"utterance": null` is a silent stop: VoiceOver reached an element and said nothing. The line has `"error": "noSpeech"`.
+- `"possiblyTruncated": true` marks a text of exactly 64 UTF-16 units. VoiceOver sometimes cuts a text there, so do not trust its end. Step 2 of the Settings walk is one: "Apple Account , Sign in to access your iCloud data, the App Stor".
+- `moved` is `true` when the ring is in another place, and `false` when the ring and the screen are the same. It is `null` when the screen does not show it, for instance after a scroll. A step with `"moved": null` and the same text as the line before has a `repeat` field.
+- A `stay` line has no `index`: after a move forward, VoiceOver was still in the same place. Two in a row with the same words end the walk. A `stay` line with other words is a second element with the same frame, or the same element read again, for instance with the hint about its custom actions.
+
+## Give the agent a short view
+
+The frames, timings and picture names take room the agent seldom needs:
+
+```sh
+jq -c 'del(.ring, .seconds, .picture)' walk.jsonl
+```
+
+The first three lines for the Settings walk:
+
+```json
+{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"step","index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false}
+{"type":"step","index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true}
+```
+
+## One run per simulator
+
+- A run locks its simulator. A second run on it waits up to 5 seconds, then stops with exit 1: "A run is already up on this simulator, or is still turning VoiceOver off." Runs on two simulators at the same time work.
+- VoiceOver is off after every run, also when it was on before.
+- Run no other UI test on the simulator during a walk.
+
+## Instructions to paste
+
+Paste this into your agent's instructions file, and put in the path of your TalkOver clone:
+
+```md
+## VoiceOver walks with TalkOver
+
+- TalkOver is in <path to TalkOver>. Before a walk, the app must be open on the screen to read, on a booted iOS 27.2 simulator.
+- Run in one shell call: `set -o pipefail; <path to TalkOver>/ios/run.sh walk --udid <udid> --bundle-id <id> | tee walk.jsonl; echo "exit $?"`
+- One walk at a time per simulator. Run no UI tests on it during a walk. VoiceOver is off afterwards.
+- Exit 1: the walk could not run or broke off. Tell me what stderr says.
+- Read the lines with `jq -c 'del(.ring, .seconds, .picture)' walk.jsonl`.
+- Read the `end` line first and name its `reason`. `limit`: the screen may go on. `error`: quote its `message`. No `end` line and exit 1: the runner crashed.
+- `"utterance": null` is a stop where VoiceOver said nothing. Name its `index`.
+- `"possiblyTruncated": true`: the text may be cut off at 64 characters. Do not judge its end.
+- A `stay` line with other words than the line before is another element with the same frame, or the same element read again with the hint about its custom actions.
+- Report what VoiceOver said, as evidence. Never say that the app "is accessible" or "conforms". A person decides that.
+```
+
+TalkOver gives evidence, not a verdict. The [EN 301 549 page](/talkover/en-301-549/) says which parts of the standard a walk gives evidence for, and what a person still has to judge.
