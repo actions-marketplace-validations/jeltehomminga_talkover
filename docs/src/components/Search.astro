@@ -11,7 +11,8 @@ import Default from '@astrojs/starlight/components/Search.astro';
   (() => {
     const button = document.querySelector('button[data-open-modal]');
     const keys = button?.querySelectorAll('kbd kbd');
-    if (!button || !keys?.length) return;
+    // On a narrow screen the hint is hidden, and the name stays "Search".
+    if (!button || !keys?.length || !button.querySelector('kbd').offsetWidth) return;
     // Spaces, which flex layout does not draw, keep "Search Ctrl K" three words in the text.
     button.querySelectorAll('kbd').forEach((key) => key.before(' '));
     const shortcut = [...keys].map((key) => key.textContent).join(' ');

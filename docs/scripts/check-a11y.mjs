@@ -83,6 +83,8 @@ async function main() {
     let incomplete = [];
     try {
       await tab.goto(origin + base + page);
+      // Lazy images far down a page are never fetched, so a missing one would not count as failed.
+      await tab.evaluate(() => Promise.all([...document.images].map((img) => ((img.loading = 'eager'), img.decode().catch(() => {})))));
       ({ violations, incomplete } = await new AxeBuilder({ page: tab }).withTags(tags).analyze());
     } catch (error) {
       violations = [{ id: 'not-checked', impact: 'critical', help: error.message.split('\n')[0], nodes: [] }];
