@@ -11,7 +11,7 @@ TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else go
 - The lines arrive one by one while the command runs, and each one arrives whole.
 - Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` is the one exception: it starts no runner, and writes no `start` line.
 
-The lines of a walk are also described as a JSON Schema (draft 2020-12), in `schema/walk.schema.json` in the repo. `npm run check:schema` in `docs/` checks the recorded walk of Settings against it.
+The lines of a walk are also described as a JSON Schema (draft 2020-12), in `schema/walk.schema.json` in the repo. `npm run check:schema` in `docs/` checks the recorded walk of Settings against it. The schema allows keys it does not list, so a line with a new field still fits it; `check:schema` holds TalkOver's own lines to the listed fields.
 
 ## start
 
