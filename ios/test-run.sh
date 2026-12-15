@@ -101,6 +101,10 @@ say() {
 }
 : > "$FAKE/said-$udid"
 say '{"type":"start","runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+if [[ $method == testTurn ]]; then
+  say "{\"type\":\"end\",\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
+  exit
+fi
 if [[ $method == testTree ]]; then
   say '{"type":"tree","root":{"type":"application","children":[]}}'
   say '{"type":"end","reason":"done","elements":1}'
@@ -207,6 +211,8 @@ refused "Unknown option: extra" walk --udid $A --bundle-id x extra
 for number in 0 -3 1.5 two; do
   refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
 done
+refused "Usage:" turn --udid $A
+refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
 refused "not booted or does not exist" walk --udid $D --bundle-id x
 refused "$C has iOS 27.0" walk --udid $C --bundle-id x
@@ -233,6 +239,7 @@ TALKOVER_KINDS=contrast,elementDetection,hitRegion,sufficientElementDescription,
 TALKOVER_MAX_MOVES=200
 TALKOVER_MAX_REPEATS=5
 TALKOVER_MAX_SILENT=3
+TALKOVER_ORIENTATION=
 TALKOVER_OUTPUT=run/out.jsonl
 TALKOVER_PICTURES=
 TALKOVER_PID=n
@@ -378,5 +385,11 @@ echo "# A tree dump"
 "$runner/run.sh" tree --bundle-id com.example.app --udid $A > "$work/out" 2> "$work/err" && printed &&
   [[ $(cat "$FAKE/methods") == testTree ]]
 check "a tree dump: stdout byte for byte, exit 0, and nothing but testTree was started"
+
+echo "# A turn"
+: > "$FAKE/methods"
+"$runner/run.sh" turn --orientation landscape --udid $A > "$work/out" 2> "$work/err" && printed &&
+  [[ $(cat "$FAKE/methods") == testTurn ]] && parameters | grep -qx TALKOVER_ORIENTATION=landscape
+check "a turn, without an app: stdout byte for byte, exit 0, only testTurn, with the orientation"
 
 exit $failed

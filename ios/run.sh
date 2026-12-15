@@ -16,6 +16,7 @@ kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicT
 usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
        $0 tree --udid <udid> --bundle-id <id>
+       $0 turn --udid <udid> --orientation portrait|landscape
 The kinds, all by default: ${(j:, :)kinds}."
 
 # In a subshell: zsh ends a script when a write to a closed stderr fails, and we still have to turn VoiceOver off.
@@ -31,17 +32,26 @@ case $command in
   walk)
     method=testWalk
     allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pictures)
+    required=(--udid --bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
     method=testAudit
     allowed=(--udid --bundle-id --kinds)
+    required=(--udid --bundle-id)
     stopping="The audit ends when the kind that is running is done."
     ;;
   tree)
     method=testTree
     allowed=(--udid --bundle-id)
+    required=(--udid --bundle-id)
     stopping="The tree dump ends when its snapshot is done."
+    ;;
+  turn)
+    method=testTurn
+    allowed=(--udid --orientation)
+    required=(--udid --orientation)
+    stopping="The turn ends in a moment."
     ;;
   *) fail "$usage" ;;
 esac
@@ -53,7 +63,11 @@ while (($#)); do
   option[$1]=$2
   shift 2
 done
-[[ -n $option[--udid] && -n $option[--bundle-id] ]] || fail "$usage"
+for name in $required; do
+  [[ -n $option[$name] ]] || fail "$usage"
+done
+[[ -z $option[--orientation] || $option[--orientation] == (portrait|landscape) ]] ||
+  fail "--orientation has to be portrait or landscape, not $option[--orientation]."
 for name in --max-repeats --max-silent --max-moves; do
   [[ $option[$name] =~ '^[1-9][0-9]{0,8}$' ]] || fail "$name has to be a whole number from 1, not $option[$name]."
 done
@@ -124,6 +138,7 @@ start() {
     TEST_RUNNER_TALKOVER_MAX_SILENT=$option[--max-silent] \
     TEST_RUNNER_TALKOVER_MAX_MOVES=$option[--max-moves] \
     TEST_RUNNER_TALKOVER_PICTURES=$pictures \
+    TEST_RUNNER_TALKOVER_ORIENTATION=$option[--orientation] \
     TEST_RUNNER_TALKOVER_KINDS=${(j:,:)asked} \
       /usr/bin/perl -MPOSIX=setsid -e 'setsid; exec @ARGV or die' \
       xcodebuild test-without-building -xctestrun "$product" -destination "platform=iOS Simulator,id=$udid" \

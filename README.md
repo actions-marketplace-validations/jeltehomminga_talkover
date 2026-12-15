@@ -1,6 +1,6 @@
 # TalkOver
 
-TalkOver drives VoiceOver in the iOS Simulator from the command line. It prints what VoiceOver says at every element, and where its ring is, as JSON lines. It can also dump the accessibility tree of the screen as XCUITest sees it, and run Apple's accessibility audit.
+TalkOver drives VoiceOver in the iOS Simulator from the command line. It prints what VoiceOver says at every element, and where its ring is, as JSON lines. It can also dump the accessibility tree of the screen as XCUITest sees it, run Apple's accessibility audit, and turn the simulator.
 
 It reports and does not judge: what the speech or the tree means is up to the tool that reads the lines.
 
@@ -18,12 +18,14 @@ Tried on the iPhone 18 Pro simulator only, upright. The ring is found at 3 pixel
 ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
 ios/run.sh audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
 ios/run.sh tree  --udid <udid> --bundle-id <id>
+ios/run.sh turn  --udid <udid> --orientation portrait|landscape
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--udid` | | UDID of a booted simulator with iOS 27.2 |
-| `--bundle-id` | | The app to walk, audit or dump |
+| `--bundle-id` | | The app to walk, audit or dump. Not for `turn` |
+| `--orientation` | | Turn: `portrait`, or `landscape`, always the same side, `landscapeLeft`: the camera on the left |
 | `--max-repeats` | 2 | Walk: how often the same text may come again in a row before the walk ends. Counts only moves with `"moved":null` |
 | `--max-silent` | 3 | Walk: how many moves in a row may give no speech before the walk ends. Counts only moves with `"moved":null` |
 | `--max-moves` | 200 | Walk: the most moves forward |
@@ -45,7 +47,7 @@ What stays behind: the app `dev.talkover.runner.xctrunner` on the simulator, the
 Every command writes a `start` line first and an `end` line last:
 
 ```json
-{"type":"start","runner":"0.5.0","xcode":"27.2","ios":"27.2","bundleId":"com.example.app"}
+{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.example.app"}
 ```
 
 If the runner crashes, there is no `end` line, and the exit code is 1.
@@ -137,6 +139,16 @@ A dump takes 4 to 6 seconds, nearly all of it to start and end xcodebuild. The s
 
 What the tree does not have, because XCUITest does not give it: the heading of a text (a text with the header trait is a `staticText`), other traits, custom actions, and the difference between a group and a plain element (both are `other`). By Apple's header, `dictionaryRepresentation` holds the same fields as the snapshot.
 
+### A turn
+
+`XCUIDevice.shared.orientation`, as a person turns the phone. It needs no app, so it also turns back a simulator whose app is gone. The `start` line has no `bundleId`.
+
+```json
+{"type":"end","reason":"done","orientation":"landscape","was":"portrait"}
+```
+
+`was` is the orientation before: `portrait`, `landscape` (either side) or `other`. A simulator that was never turned says `other`. The simulator stays turned after the command, and an app that allows the orientation turns with it; an app that does not stays as it was, and so does its screenshot, byte for byte. A screenshot of a turned simulator keeps the upright size, with the app drawn turned in it. A turn takes 4 to 7 seconds, nearly all of it to start and end xcodebuild.
+
 ## The lock
 
 `run.sh` takes an exclusive lock on this file, one per simulator, with the UDID in capitals:
@@ -170,12 +182,14 @@ lockf -k -t 0 "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$UDID.lock" my-command
 | `TALKOVER_MAX_REPEATS`, `TALKOVER_MAX_SILENT`, `TALKOVER_MAX_MOVES` | For a walk |
 | `TALKOVER_KINDS` | For an audit, with commas |
 | `TALKOVER_PICTURES` | For a walk: the full path of the folder for the screenshots, or empty |
+| `TALKOVER_ORIENTATION` | For a turn: `portrait` or `landscape`, else empty |
 
 | Test method | Work |
 |---|---|
 | `TalkOverRunner/VoiceOverTests/testWalk` | The walk |
 | `TalkOverRunner/VoiceOverTests/testAudit` | The audit |
 | `TalkOverRunner/VoiceOverTests/testTree` | The tree dump |
+| `TalkOverRunner/VoiceOverTests/testTurn` | The turn |
 | `TalkOverRunner/VoiceOverTests/testTurnOff` | Only turns VoiceOver off. `run.sh` starts it when VoiceOver is still on at the end, so after a crash |
 
 On a stop (SIGINT, SIGTERM, SIGHUP, or a reader of stdout that went away), `run.sh` creates the stop file and waits for the runner, which turns VoiceOver off and writes its `end` line. A walk can take up to 20 seconds more for that.
