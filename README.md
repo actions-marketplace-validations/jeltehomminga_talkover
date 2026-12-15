@@ -27,7 +27,7 @@ ios/run.sh tree  --udid <udid> --bundle-id <id>
 | `--max-repeats` | 2 | Walk: how often the same text may come again in a row before the walk ends. Counts only moves with `"moved":null` |
 | `--max-silent` | 3 | Walk: how many moves in a row may give no speech before the walk ends. Counts only moves with `"moved":null` |
 | `--max-moves` | 200 | Walk: the most moves forward |
-| `--pictures` | | Walk: a folder that keeps the screenshots as PNG files, made when it is missing: `before.png` before VoiceOver comes on, and one for each `step` and `stay` line, named in its `picture` field. Without it no picture is written |
+| `--pictures` | | Walk: a folder that keeps the screenshots as PNG files, made when it is missing; files already in it stay: `before.png` before VoiceOver comes on, and one for each `step` and `stay` line, named in its `picture` field. Without it no picture is written |
 | `--kinds` | all seven | Audit: which kinds to run, with commas and without spaces: `contrast`, `elementDetection`, `hitRegion`, `sufficientElementDescription`, `dynamicType`, `textClipped`, `trait` |
 
 - stdout has only JSON lines. The output of xcodebuild goes to a log file. Its path and all messages are on stderr.
@@ -94,7 +94,7 @@ If the runner crashes, there is no `end` line, and the exit code is 1.
 | 1 | Elements with a round shape of their own, and most elements of iOS | 3 pixels white, 6 black, 3 white | 3 pixels inside the outermost black pixel |
 | 2 | All others | 1 white, 1 grey (`808080`), 5 black, 1 half black | 5 pixels inside the outermost black pixel on the left and at the top, 2 on the right and at the bottom |
 
-In dark mode, black and white change places. Without `--pictures` the screenshots stay in memory and are never written to disk; with it, one at a time stays in memory until it is written. iOS's Caption Panel, the grey block at the bottom with VoiceOver's words, is found when VoiceOver comes on and left out of the pictures.
+In dark mode, black and white change places. Without `--pictures` the screenshots stay in memory and are never written to disk; with it, one at a time stays in memory until it is written. iOS's Caption Panel, the grey block at the bottom with VoiceOver's words, is found when VoiceOver comes on and left out of the search for the ring; the pictures that `--pictures` keeps show it.
 
 ### An audit
 
