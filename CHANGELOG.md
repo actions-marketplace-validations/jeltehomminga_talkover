@@ -10,6 +10,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 - The files of a public repo: a README that starts with what VoiceOver said, a walk of Apple's Settings app in `examples/settings/`, CONTRIBUTING.md with the Developer Certificate of Origin, CODE_OF_CONDUCT.md, SECURITY.md, MAINTAINERS.md, this changelog and ROADMAP.md.
 - Issue forms for a bug, a feature and "VoiceOver said something odd", a pull request template, and `.github/labels.yml`.
+- NOTICE, which credits Apple's `XCUIVoiceOverService`, and an SPDX licence line at the top of every source file.
 
 ## [0.6.0] - 2026-12-15
 
