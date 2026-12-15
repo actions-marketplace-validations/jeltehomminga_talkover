@@ -15,7 +15,7 @@ The first 8 stops of a walk of Apple's Settings app, as VoiceOver said them:
 7. Camera Button
 8. Home Screen & App Library Button
 
-The text of stop 2 ends inside a word. It is 64 characters long, where VoiceOver sometimes cuts a text, so its line says `"possiblyTruncated":true`. All 13 stops, with the command and the JSON lines, are in [the Settings example](examples/settings/transcript.md).
+The text of stop 2 ends inside a word. It is 64 characters long, where the text that VoiceOver gives a test is sometimes cut, so its line says `"possiblyTruncated":true`. All 13 stops, with the command and the JSON lines, are in [the Settings example](examples/settings/transcript.md).
 
 ## Quick start
 
@@ -24,20 +24,21 @@ On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2:
 ```sh
 git clone https://github.com/jeltehomminga/talkover && cd talkover
 UDID=$(xcrun simctl list devices booted | grep -m1 -oE '[0-9A-F-]{36}') && xcrun simctl launch "$UDID" com.apple.Preferences
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures ~/Desktop/settings-walk
 ```
 
-The second line opens Settings: TalkOver reads the app on the screen and does not start it. The walk takes about a minute the first time, because it builds its runner first. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, and its screenshot goes to `settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
+The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `~/Desktop/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
 
 ## Limits
 
 - **Simulator only.** No walks on a device.
 - **macOS only, with Xcode 27.2 and iOS 27.2.** On iOS 27.0, VoiceOver breaks after it was turned off and on.
 - **It plays aloud.** VoiceOver speaks through the Mac's sound during every walk.
-- **Text can be cut at 64 characters.** VoiceOver sometimes cuts a text there; such a line has `"possiblyTruncated":true`.
+- **Text can be cut at 64 characters.** The text that VoiceOver gives a test is sometimes cut there. Every text of exactly 64 UTF-16 units gets `"possiblyTruncated":true`, because TalkOver cannot tell a cut text from one of that length.
 - **VoiceOver sometimes gets stuck on screens that scroll**, and the walk ends before the end of the screen.
-- **One walk per simulator at a time.** Walks on two simulators at once work.
-- **Tried on the iPhone 18 Pro simulator only**, upright.
+- **One run per simulator at a time**: a walk, an audit, a tree or a turn. Runs on two simulators at once work.
+- **No other UI test during a run** on the same simulator, and no tool that can restart `testmanagerd`.
+- **Tried on the iPhone 18 Pro simulator only**, upright. The ring is found at 3 pixels per point only.
 - **Evidence, not a verdict.** TalkOver writes down what VoiceOver said. Whether that is right for your app is for a person, or the tool that reads the lines, to judge.
 
 ## Commands
@@ -49,7 +50,9 @@ ios/run.sh tree  --udid <udid> --bundle-id <id>
 ios/run.sh turn  --udid <udid> --orientation portrait|landscape
 ```
 
-A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, and a turn turns the simulator. stdout has only JSON lines; messages go to stderr. Exit 0 when the command ran, 1 when it could not. VoiceOver is off after every command.
+A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, and a turn turns the simulator. stdout has only JSON lines; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
+
+`run.sh` leaves the log of xcodebuild in a temp folder, and says its path on stderr. After a `kill -9` of `run.sh`, that folder also keeps `out.jsonl`, with the lines.
 
 ## The lock
 

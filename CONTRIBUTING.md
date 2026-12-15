@@ -32,7 +32,7 @@ Every commit in a pull request needs this line. To add it to commits you already
 
 ## Your contribution and the licence
 
-TalkOver is under the [Apache License 2.0](LICENSE). What you send comes in under the same licence as the project goes out, as section 5 of the licence says: a contribution you send is under the terms of the licence, without further terms, unless you say otherwise in writing.
+TalkOver is under the [Apache License 2.0](LICENSE). What you send comes in under the same licence as the project goes out, as section 5 of the licence says: a contribution you send on purpose for inclusion is under the terms of the licence, without further terms, unless you clearly say otherwise.
 
 ## When VoiceOver said something odd
 
@@ -52,6 +52,6 @@ The docs are for everyone, also for people who use a screen reader:
 
 ## Pull requests
 
-Keep a pull request to one change. Say what changed and why, paste the output of `ios/test-run.sh`, and sign off every commit. If the pull request changes what a command prints, update the README and [CHANGELOG.md](CHANGELOG.md) too.
+Keep a pull request to one change. Say what changed and why, paste the output of `ios/test-run.sh`, and sign off every commit. If the pull request changes what a command prints, update the docs and [CHANGELOG.md](CHANGELOG.md) too.
 
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md), not through an issue.

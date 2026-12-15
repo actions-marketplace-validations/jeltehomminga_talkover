@@ -2,12 +2,6 @@
 
 What VoiceOver said, stop by stop, when TalkOver walked the first screen of the Settings app. The text is as VoiceOver said it, with its spaces and its cuts.
 
-Made on 2026-12-15 with TalkOver 0.6.0, Xcode 27.2 and an iPhone simulator with iOS 27.2:
-
-```sh
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
-```
-
 ## What VoiceOver said
 
 1. Settings Heading
@@ -30,8 +24,14 @@ The walk ended at the limit of 12 moves forward (`"reason":"limit"`), after 13 s
 
 - **Stop 2 is cut off.** The text is exactly 64 characters long and stops inside a word, "App Stor". The text that VoiceOver gives a test is sometimes cut there, so the line has `"possiblyTruncated":true`.
 - **Stop 5 says "Button" twice.** The row is called Action Button, and VoiceOver adds the role.
-- **Stop 12 has `"moved":null`.** The list scrolled to bring Screen Time into view, so the screen changed and the ring cannot be compared with the one before.
+- **Stop 12 has `"moved":null`.** The list scrolled to bring Screen Time into view. The screen changed, so the screenshots cannot tell whether VoiceOver moved.
 
-## The lines
+## How it was made
+
+On 2026-12-15, with TalkOver 0.6.0, Xcode 27.2 and an iPhone simulator with iOS 27.2:
+
+```sh
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
+```
 
 [`lines.jsonl`](lines.jsonl) holds the JSON lines of this walk as `run.sh` wrote them, one per line. Each `step` line names its screenshot in `picture`; the pictures are not in the repo.

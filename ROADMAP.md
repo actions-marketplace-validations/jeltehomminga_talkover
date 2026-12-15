@@ -4,7 +4,7 @@ What may come to TalkOver, without dates. Ideas and help are welcome: open an is
 
 ## Next
 
-- `talkover doctor`: one command that checks whether the Mac, Xcode and the simulator are ready for a walk, and says what to fix.
+- `talkover doctor`, once there is a `talkover` command next to `ios/run.sh`: one command that checks whether the Mac, Xcode and the simulator are ready for a walk, and says what to fix.
 - `schemaVersion` on every JSON line, with the form of the lines in `schema/walk.schema.json`.
 - CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
 - A Homebrew formula and an `install.sh`.

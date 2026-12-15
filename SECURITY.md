@@ -27,4 +27,4 @@ Only the latest release. TalkOver is young; a fix comes in a new release and is 
 
 ## What happens next
 
-TalkOver is looked after by one person, in spare time, so there is no fixed time for an answer. You get a reply on the report itself. A fix is worked out in private, on the report, and comes out with a release. Then the report can become a public advisory, with thanks to you unless you ask not to be named.
+TalkOver is looked after by one person, so there is no fixed time for an answer. You get a reply on the report itself. A fix is worked out in private, on the report, and comes out with a release. Then the report can become a public advisory, with thanks to you unless you ask not to be named.
