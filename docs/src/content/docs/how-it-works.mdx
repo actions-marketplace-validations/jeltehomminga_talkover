@@ -3,6 +3,9 @@ title: How it works
 description: How TalkOver drives VoiceOver through Apple's test service, finds where VoiceOver is, and turns it off again on every way out.
 ---
 
+import { Image } from 'astro:assets';
+import picture from '../../assets/settings-002.png';
+
 TalkOver has two parts. `ios/run.sh` is the command you run on your Mac. The runner is a small UI-test bundle, `dev.talkover.runner`, that runs in the simulator next to your app. The script starts the runner, hands it your options and copies its lines to your terminal. The runner does the work.
 
 ## Apple's VoiceOver service
@@ -77,7 +80,12 @@ Shapes that looked like a ring in an earlier picture, and were not VoiceOver's r
 
 Without `--pictures`, the screenshots stay in memory and are never written to disk. With `--pictures`, one at a time stays in memory until it is written. This is the screenshot of the second step of the walk of Settings:
 
-![Apple's Settings app during a walk. A thick black ring, VoiceOver's, is drawn around the Apple Account row. Along the bottom, the Caption Panel shows what VoiceOver says, cut off at the edge of the screen: Apple Account , Sign in to access you…](../../assets/settings-002.png)
+<Image
+  src={picture}
+  width={302}
+  densities={[1, 2]}
+  alt="Apple's Settings app during a walk. A thick black ring, VoiceOver's, is drawn around the Apple Account row. Along the bottom, the Caption Panel shows what VoiceOver says, cut off at the edge of the screen: Apple Account , Sign in to access you…"
+/>
 
 ## The Caption Panel
 
