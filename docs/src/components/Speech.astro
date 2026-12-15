@@ -1,0 +1,35 @@
+---
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+interface Line {
+  type: string;
+  utterance?: string | null;
+  possiblyTruncated?: boolean;
+}
+interface Props {
+  lines: Line[];
+  id: string;
+  audio?: string;
+}
+const { lines, id, audio } = Astro.props;
+const steps = lines.filter((line) => line.type === 'step');
+---
+
+<ol id={id}>
+  {
+    steps.map((step) => (
+      <li>
+        {step.utterance == null ? '(no speech)' : <q>{step.utterance}</q>}
+        {step.possiblyTruncated && ' (may be cut off at 64 characters)'}
+      </li>
+    ))
+  }
+</ol>
+{
+  audio && (
+    <p>
+      <audio controls preload="none" src={audio} aria-label="Recording of what VoiceOver said" />
+      <a href={`#${id}`}>What VoiceOver said, as text</a>
+    </p>
+  )
+}

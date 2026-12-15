@@ -1,0 +1,48 @@
+---
+title: TalkOver
+description: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at every element of an app.
+template: splash
+hero:
+  tagline: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at every element of an app, as JSON lines.
+  actions:
+    - text: Quick start
+      link: /talkover/quick-start/
+      icon: right-arrow
+    - text: How it works
+      link: /talkover/how-it-works/
+      variant: minimal
+---
+
+import { Image } from 'astro:assets';
+import { Code } from '@astrojs/starlight/components';
+import Speech from '../../components/Speech.astro';
+import raw from '../../data/settings-walk.jsonl?raw';
+import picture from '../../assets/settings-002.png';
+
+export const lines = raw.trim().split('\n').map((line) => JSON.parse(line));
+
+## What VoiceOver said in Settings
+
+One walk of Apple's Settings app, iOS 27.2, on 15 December 2026. Each item is one place where VoiceOver stopped, in order, in its own words:
+
+<Speech lines={lines} id="settings-walk" />
+
+The second stop shows a limit of VoiceOver: it sometimes cuts a text at 64 characters, so TalkOver marks every text of exactly that length.
+
+<Image
+  src={picture}
+  width={302}
+  alt="The Settings app during the walk. A thick black ring, VoiceOver's, is around the Apple Account row. Along the bottom, the Caption Panel shows the start of what VoiceOver says: Apple Account, Sign in to access your."
+/>
+
+The command was:
+
+```sh
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures settings-walk
+```
+
+It stopped after 12 moves forward, as asked. These are the lines it printed:
+
+<Code code={raw.trim()} lang="json" title="settings-walk.jsonl" />
+
+TalkOver reports and does not judge. What the words mean for the people who use the app is up to you.
