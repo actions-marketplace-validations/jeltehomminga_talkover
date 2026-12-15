@@ -12,6 +12,7 @@ This site should work for everyone who reads it, with or without a screen reader
 - **How:** the light theme, in a window of 1280 by 720 pixels.
 - **When:** 15 December 2026.
 - **Result:** no violations on any page.
+- **Left for a person:** axe could not decide the contrast of two things, so we measured their colours ourselves, in the light and the dark theme. The ⌘ key on the search button: 10.1 to 1 and 8.6 to 1. The links under "On this page": 7.0 to 1 and 5.3 to 1. WCAG asks for 4.5 to 1.
 
 An automated check finds only part of the problems. A page without violations can still be hard to use.
 
@@ -30,7 +31,7 @@ A check of these by hand is planned.
 - Audio never plays by itself. A recording, when a page has one, has its controls and the same words as text next to it.
 - Every picture has a text alternative.
 - Code wraps to the next line instead of scrolling sideways.
-- The search button shows no keyboard shortcut. The shown shortcut made the button's visible text differ from its name. The shortcut still works: Ctrl+K, or ⌘K on a Mac.
+- The search button shows its keyboard shortcut, Ctrl K, or ⌘ K on a Mac, and its name says the shortcut too. So what you see on the button and what a screen reader says match.
 
 ## Report a problem
 

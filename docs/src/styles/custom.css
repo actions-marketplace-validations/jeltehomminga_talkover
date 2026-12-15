@@ -1,7 +1,0 @@
-/* SPDX-FileCopyrightText: 2026 The TalkOver contributors */
-/* SPDX-License-Identifier: Apache-2.0 */
-
-/* The shortcut hint made the search button's visible text differ from its name (WCAG 2.5.3); the shortcut still works. */
-button[data-open-modal] kbd {
-  display: none !important;
-}

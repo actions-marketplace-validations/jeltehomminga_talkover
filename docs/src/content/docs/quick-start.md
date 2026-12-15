@@ -21,7 +21,7 @@ The first run builds TalkOver's runner, which takes 5 to 8 seconds. Then you hea
 
 ## What you get
 
-Every line on stdout is one JSON object. Messages, such as the path of the build log, go to stderr. A walk of Settings on 15 December 2026 began like this:
+Every line on stdout is one JSON object. Messages, such as the path of the build log, go to stderr. A walk of Settings on 15 December 2026 began like this. It was run with `--pictures`, so its lines also had a `picture` field; that is left out here, because the command above writes no pictures:
 
 ```json
 {"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
@@ -40,9 +40,9 @@ and ended with:
 
 - **`start`** says which runner, Xcode and iOS made the walk, and which app. Keep it with the lines: it is how you know later what was tested.
 - **`step`** is one place where VoiceOver stopped. `utterance` is what it said, unchanged. `null` means it said nothing there.
-- **`possiblyTruncated`** is `true` when the text is exactly 64 characters long. VoiceOver sometimes cuts a text there, as in step 2.
-- **`moved`** says whether the ring went somewhere else. **`ring`** is where it stood, in points from the top left of the screen.
-- **`end`** says why the walk stopped. Here it is `limit`: the twelve moves asked for. Without `--max-moves 12`, the walk goes on until VoiceOver stays in the same place twice, or until one of the other limits on the page [JSON output](/talkover/json-output/).
+- **`possiblyTruncated`** is `true` when the text is exactly 64 characters long, counted in UTF-16 units. VoiceOver sometimes cuts a text there, as in step 2.
+- **`moved`** says whether the ring went somewhere else: `true` or `false`, and `null` when the screenshot cannot show it, as at step 12, where VoiceOver scrolled. **`ring`** is where the ring stood, in points from the top left of the screen.
+- **`end`** says why the walk stopped. Here it is `limit`: the twelve moves asked for. Without `--max-moves 12`, the walk goes on until VoiceOver stays in the same place twice with the same words, or until it meets one of the other ends in [how a walk ends](/talkover/how-it-works/#how-a-walk-ends).
 
 To read only the words, in order:
 

@@ -8,7 +8,7 @@ TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else go
 - Every line has a `type`. The keys come in the same order every time: the order of the tables below.
 - Frames and seconds are numbers with at most two decimals. A frame is in points, from the top left of the screen: `{"x":16,"y":168,"width":370,"height":90.33}`.
 - The lines arrive one by one while the command runs, and each one arrives whole.
-- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner crashed, and the exit code is 1.
+- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1.
 
 ## start
 
@@ -50,9 +50,9 @@ One for the first element, then one for every move forward after which VoiceOver
 | `error` | string | Only when `utterance` is `null`: `"noSpeech"`, Apple's name for silence |
 | `repeat` | number | Only when `moved` is `null` and the text is the same as on the line before: 1 the first time, then 2, and so on |
 | `moved` | boolean or null | `true`: VoiceOver is in another place. `false`: the ring and the screen are the same. `null`: the screen cannot show it, for instance after a scroll. On step 1 it is `false` or `null`, because step 1 comes from the last move back |
-| `ring` | object or null | The frame of the element that VoiceOver's ring is around. `null` when there is no ring, when it is not clear which shape is VoiceOver's, or when the Caption Panel covers its lower side |
+| `ring` | object or null | The frame of the element that VoiceOver's ring is around. `null` when there is no ring, when it is not clear which shape is VoiceOver's, when the Caption Panel covers its lower side, or on a screen that is not 3 pixels per point or is turned |
 | `seconds` | number | How long Apple's call took. For information only: nothing is decided with it |
-| `picture` | string | Only with `--pictures`: the file with the screenshot after this move, `"001.png"`, `"002.png"` and so on |
+| `picture` | string | Only with `--pictures`: the file with the screenshot after this move, `"001.png"`, `"002.png"` and so on. The folder also gets `before.png`, the screen before VoiceOver came on |
 
 A line has either `possiblyTruncated` or `error`, never both. How `moved` and `ring` are found is on [How it works](/talkover/how-it-works/).
 
@@ -89,7 +89,7 @@ The `element` object has these fields. Each one is `null` when it cannot be read
 
 | Field | Type | Meaning |
 |---|---|---|
-| `type` | string or null | Apple's name for the `XCUIElement.ElementType`, such as `"button"`, `"staticText"` or `"other"` |
+| `type` | string or null | Apple's name for the `XCUIElement.ElementType`, such as `"button"`, `"staticText"` or `"other"`. `null` for a type that has no name in the runner's list |
 | `label` | string or null | As XCUITest gives it, `""` when empty |
 | `identifier` | string or null | As XCUITest gives it, `""` when there is none |
 | `frame` | object or null | In points. Also `null` when Apple gives a frame without finite numbers |
@@ -162,7 +162,7 @@ For an orientation it does not know, the runner writes `"error"` with a `message
 | Code | When |
 |---|---|
 | `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"` |
-| `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on at the end |
+| `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 ## stderr

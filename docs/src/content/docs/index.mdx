@@ -1,9 +1,9 @@
 ---
 title: TalkOver
-description: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at every element of an app.
+description: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at each element it reaches.
 template: splash
 hero:
-  tagline: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at every element of an app, as JSON lines.
+  tagline: TalkOver drives VoiceOver in the iOS Simulator and writes down what it says at each element it reaches, as JSON lines.
   actions:
     - text: Quick start
       link: /talkover/quick-start/
@@ -27,12 +27,12 @@ One walk of Apple's Settings app, iOS 27.2, on 15 December 2026. Each item is on
 
 <Speech lines={lines} id="settings-walk" />
 
-The second stop shows a limit of VoiceOver: it sometimes cuts a text at 64 characters, so TalkOver marks every text of exactly that length.
+The second stop shows a limit of VoiceOver: it sometimes cuts a text at 64 characters (UTF-16 units), so TalkOver marks every text of exactly that length.
 
 <Image
   src={picture}
   width={302}
-  alt="The Settings app during the walk. A thick black ring, VoiceOver's, is around the Apple Account row. Along the bottom, the Caption Panel shows the start of what VoiceOver says: Apple Account, Sign in to access your."
+  alt="The Settings app during the walk. A thick black ring, VoiceOver's, is around the Apple Account row. Along the bottom, the Caption Panel shows the start of what VoiceOver says, cut off at the edge of the screen: Apple Account , Sign in to access you…"
 />
 
 The command was:

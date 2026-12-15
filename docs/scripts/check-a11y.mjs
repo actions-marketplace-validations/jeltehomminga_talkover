@@ -71,25 +71,40 @@ async function main() {
   const context = await browser.newContext();
 
   let total = 0;
+  let reviews = 0;
   for (const page of pages) {
     const tab = await context.newPage();
     const failed = [];
     tab.on('response', (r) => r.status() >= 400 && failed.push(`HTTP ${r.status()} ${r.url()}`));
     tab.on('requestfailed', (r) => failed.push(`${r.failure()?.errorText} ${r.url()}`));
-    await tab.goto(origin + base + page);
-    const { violations } = await new AxeBuilder({ page: tab }).withTags(tags).analyze();
+    // analyze() has no time limit of its own: a page that keeps the browser busy would hang the run.
+    const timer = setTimeout(() => tab.close(), 30_000);
+    let violations;
+    let incomplete = [];
+    try {
+      await tab.goto(origin + base + page);
+      ({ violations, incomplete } = await new AxeBuilder({ page: tab }).withTags(tags).analyze());
+    } catch (error) {
+      violations = [{ id: 'not-checked', impact: 'critical', help: error.message.split('\n')[0], nodes: [] }];
+    }
+    clearTimeout(timer);
     if (failed.length) {
       violations.push({ id: 'request-failed', impact: 'critical', help: 'A file of the page did not load', nodes: failed.map((url) => ({ target: [url] })) });
     }
     await tab.close();
     total += violations.length;
-    console.log(`${base}${page}  ${violations.length} violations`);
+    reviews += incomplete.length;
+    console.log(`${base}${page}  ${violations.length} violations, ${incomplete.length} for a person to review`);
     for (const violation of violations) {
       console.log(`  ${violation.id} (${violation.impact}): ${violation.help}`);
       for (const node of violation.nodes) console.log(`    ${node.target.join(' ')}`);
     }
+    for (const review of incomplete) {
+      console.log(`  to review, ${review.id}: ${review.help}`);
+      for (const node of review.nodes) console.log(`    ${node.target.join(' ')}`);
+    }
   }
-  console.log(`${pages.length} pages, ${total} violations (axe tags: ${tags.join(', ')})`);
+  console.log(`${pages.length} pages, ${total} violations, ${reviews} for a person to review (axe tags: ${tags.join(', ')})`);
   return total ? 1 : 0;
 }
 

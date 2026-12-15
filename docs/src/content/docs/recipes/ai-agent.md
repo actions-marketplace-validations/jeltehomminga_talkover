@@ -40,12 +40,12 @@ For the walk of Apple's Settings app, it prints:
 | `reason` | What it means |
 |---|---|
 | `stayed` | VoiceOver stayed in the same place twice in a row, with the same words |
-| `repeat` | The same text came `--max-repeats` times more (2 by default) |
-| `silent` | `--max-silent` moves in a row gave no speech (3 by default) |
+| `repeat` | The same text came `--max-repeats` times more (2 by default), where the screen could not show a move |
+| `silent` | `--max-silent` moves in a row gave no speech (3 by default), where the screen could not show a move |
 | `limit` | The walk reached `--max-moves` (200 by default). The screen may go on |
 | `error` | The walk broke off. `message` says why |
 
-No `end` line at all means that the runner crashed, and the exit code is 1.
+No `end` line with exit 1 means that the runner crashed. With exit 128 plus a signal number, a signal ended `run.sh` before the runner started.
 
 ## Read the steps
 
@@ -53,7 +53,7 @@ No `end` line at all means that the runner crashed, and the exit code is 1.
 - `"utterance": null` is a silent stop: VoiceOver reached an element and said nothing. The line has `"error": "noSpeech"`.
 - `"possiblyTruncated": true` marks a text of exactly 64 UTF-16 units. VoiceOver sometimes cuts a text there, so do not trust its end. Step 2 of the Settings walk is one: "Apple Account , Sign in to access your iCloud data, the App Stor".
 - `moved` is `true` when the ring is in another place, and `false` when the ring and the screen are the same. It is `null` when the screen does not show it, for instance after a scroll. A step with `"moved": null` and the same text as the line before has a `repeat` field.
-- A `stay` line has no `index`: after a move forward, VoiceOver was still in the same place. Two in a row with the same words end the walk. A `stay` line with other words is a second element with the same frame.
+- A `stay` line has no `index`: after a move forward, VoiceOver was still in the same place. Two in a row with the same words end the walk. A `stay` line with other words is a second element with the same frame, or the same element read again, for instance with the hint about its custom actions.
 
 ## Give the agent a short view
 
@@ -89,10 +89,10 @@ Paste this into your agent's instructions file, and put in the path of your Talk
 - One walk at a time per simulator. Run no UI tests on it during a walk. VoiceOver is off afterwards.
 - Exit 1: the walk could not run or broke off. Tell me what stderr says.
 - Read the lines with `jq -c 'del(.ring, .seconds, .picture)' walk.jsonl`.
-- Read the `end` line first and name its `reason`. `limit`: the screen may go on. `error`: quote its `message`. No `end` line: the runner crashed.
+- Read the `end` line first and name its `reason`. `limit`: the screen may go on. `error`: quote its `message`. No `end` line and exit 1: the runner crashed.
 - `"utterance": null` is a stop where VoiceOver said nothing. Name its `index`.
 - `"possiblyTruncated": true`: the text may be cut off at 64 characters. Do not judge its end.
-- A `stay` line with other words than the line before is another element with the same frame.
+- A `stay` line with other words than the line before is another element with the same frame, or the same element read again with the hint about its custom actions.
 - Report what VoiceOver said, as evidence. Never say that the app "is accessible" or "conforms". A person decides that.
 ```
 

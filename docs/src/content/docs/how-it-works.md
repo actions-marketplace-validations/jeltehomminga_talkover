@@ -9,7 +9,7 @@ TalkOver has two parts. `ios/run.sh` is the command you run on your Mac. The run
 
 XCUITest, Apple's framework for UI tests, has a service for VoiceOver: `XCUIVoiceOverService`, at `XCUIDevice.shared.voiceOverService`. With it, a test can turn VoiceOver on and off, move it to the next or the previous element, and read what it said. When VoiceOver says nothing, the call ends with Apple's error `noSpeech`.
 
-That is all the service gives. It does not say which element VoiceOver is on, or whether a move went anywhere. The runner learns those from screenshots: see [where VoiceOver is](#where-voiceover-is).
+It does not say which element VoiceOver is on, or whether a move went anywhere. The runner learns those from screenshots: see [where VoiceOver is](#where-voiceover-is).
 
 ## How run.sh starts the runner
 
@@ -54,7 +54,7 @@ Then the runner turns VoiceOver off, also when it was on, and takes a screenshot
 
 ## The first element
 
-VoiceOver mostly starts on the first element, but an app or iOS can put it elsewhere. Its first words also have the app's name in front of them. So the runner first moves back until VoiceOver stays where it is, by the same rules that end a walk. These moves are not printed.
+VoiceOver mostly starts on the first element, but an app or iOS can put it elsewhere. Its first words also have the app's name in them, as in "selected MyApp Home Button". So the runner first moves back until VoiceOver stays where it is, by the same rules that end a walk. These moves are not printed.
 
 The last move back becomes step 1. That is why step 1 has `"moved":false` or `"moved":null`, and why its `seconds` is that of a move that stayed: 2.29 in the walk of Settings. When VoiceOver has not stayed after 200 moves back, the walk ends with an error.
 
@@ -71,9 +71,9 @@ iOS draws two kinds of ring. At 3 pixels per point:
 | 1 | Elements with a round shape of their own, and most elements of iOS | 3 pixels white, 6 black, 3 white | 3 pixels inside the outermost black pixel |
 | 2 | All other elements | 1 pixel white, 1 grey (`808080`), 5 black, 1 half black | 5 pixels inside the outermost black pixel at the left and the top, 2 at the right and the bottom |
 
-In dark mode, black and white change places. What counts is the setting of the simulator, not of your app: a light app in dark mode gets the dark ring. The runner reads that setting once, at the start.
+In dark mode, black and white change places. What counts is the setting of the simulator, not of your app: a light app in dark mode gets the ring of dark mode, white with a black edge. The runner reads that setting once, at the start.
 
-Shapes that looked like a ring in an earlier picture do not count. When exactly one new shape is left, that is VoiceOver's ring. Mostly one screenshot is enough, so the ring is also found after a scroll. In case of doubt, such as another ring-like shape on the screen, or a line of kind 2 that melts into a black button or border, the ring must also have come around something that was already there: everything inside it is the same as in the picture before. Otherwise `ring` is `null`.
+Shapes that looked like a ring in an earlier picture, and were not VoiceOver's ring there, do not count. The first picture is the one from before VoiceOver came on. When exactly one new shape is left, that is VoiceOver's ring. Mostly one screenshot is enough, so the ring is also found after a scroll. In case of doubt, such as another ring-like shape on the screen, or a line of kind 2 that melts into a black button or border, the ring must also have come around something that was already there: everything inside it is the same as in the picture before. Otherwise `ring` is `null`.
 
 Without `--pictures`, the screenshots stay in memory and are never written to disk. With `--pictures`, one at a time stays in memory until it is written. This is the screenshot of the second step of the walk of Settings:
 
@@ -95,7 +95,7 @@ The `moved` field compares this screenshot with the one before.
 |---|---|
 | `true` | The ring is in another place, and what is inside the old and the new place did not change. Content that shifts and takes the ring along is no move |
 | `false` | The ring is in the same place, and the whole screen is the same, except for the status bar and the Caption Panel |
-| `null` | It cannot be told. A ring is missing, or something inside it changed, for instance because VoiceOver scrolled the screen |
+| `null` | It cannot be told. A ring is missing, something inside it changed, for instance because VoiceOver scrolled the screen, or the ring stayed but something else on the screen changed, such as a spinner |
 
 In the walk of Settings, VoiceOver scrolled the list to reach Screen Time. That step has `"moved":null`: the ring jumped up to `y` 400 and the rows changed around it. The step after it is `true` again.
 
@@ -147,7 +147,7 @@ VoiceOver is off after every command, also when it was on before.
 - **A stop.** SIGINT (Ctrl-C), SIGTERM or SIGHUP, a reader of stdout that went away, such as `| head -1`, or the end of the process that started `run.sh`. Then `run.sh` creates the stop file. The runner sees it before its next move, turns VoiceOver off and writes an `end` line with `error`. A walk can take up to 20 seconds more for that.
 - **`run.sh` is killed.** The runner sees that the process in `TALKOVER_PID` is gone, and stops in the same way.
 - **The runner crashes, or xcodebuild is killed.** There is no `end` line. `run.sh` sees that VoiceOver is still on and starts `testTurnOff`, which does only that. If VoiceOver is still on after it, `run.sh` says so on stderr and exits with 1.
-- **The runner hangs.** If xcodebuild has not ended 60 seconds after a stop, `run.sh` kills it and starts `testTurnOff`.
+- **The runner hangs.** If xcodebuild has not ended 60 seconds after a stop, `run.sh` kills it, and starts `testTurnOff` when VoiceOver is still on.
 - **A signal during the checks or the build** ends `run.sh` at once. TalkOver has not turned VoiceOver on yet.
 
 One way out is not covered: a `kill -9` of `run.sh` together with the end of the runner or xcodebuild. Then VoiceOver stays on. The next walk turns it off and on again before it starts.

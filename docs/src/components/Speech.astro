@@ -13,10 +13,13 @@ interface Props {
   audio?: string;
 }
 const { lines, id, audio } = Astro.props;
-// A stay line with new words is a second element with the same frame.
-const stops = lines.filter(
-  (line, i) => line.type === 'step' || (line.type === 'stay' && line.utterance !== lines[i - 1]?.utterance),
-);
+// A stay line with new words is a second element with the same frame; one without speech is not.
+const stops: Line[] = [];
+for (const line of lines) {
+  if (line.type === 'step' || (line.type === 'stay' && line.utterance && line.utterance !== stops.at(-1)?.utterance)) {
+    stops.push(line);
+  }
+}
 ---
 
 <ol id={id}>

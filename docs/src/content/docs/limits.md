@@ -9,7 +9,7 @@ TalkOver is young. This page says plainly what it cannot do, what has not been t
 
 - **The iOS Simulator only.** Not a real iPhone or iPad.
 - **macOS only**, because it needs Xcode.
-- **Xcode 27.2 and an iOS 27.2 simulator only.** `run.sh` refuses anything else. On iOS 27.0, VoiceOver breaks after it was turned off and on, and every run does that. The version is one variable at the top of `ios/run.sh`.
+- **Xcode 27.2 and an iOS 27.2 simulator only.** `run.sh` refuses anything else. On iOS 27.0, VoiceOver breaks after it was turned off and on, and every walk does that. The version is one variable at the top of `ios/run.sh`.
 - **Tried on the iPhone 18 Pro simulator only, upright.**
 - **The ring is found only at 3 pixels per point.** On a screen with another scale, or on a turned screen, `ring` and `moved` are always `null`. The walk then goes by the words alone.
 
@@ -19,12 +19,12 @@ TalkOver is young. This page says plainly what it cannot do, what has not been t
 - **One run per simulator.** A second run on the same simulator waits up to 5 seconds, then is refused. Runs on two simulators at the same time work.
 - **Nothing else may drive the simulator.** Run no other UI test on it during a run, and no tool that can restart `testmanagerd`, such as `axe describe-ui`.
 - **Keep the caller alive.** A run stops when the process that started `run.sh` ends.
-- **An audit changes the text size for a moment**, during `dynamicType` and `textClipped`.
+- **An audit shows your app with other text sizes for a moment**, during `dynamicType` and `textClipped`. The simulator's own setting does not change.
 
 ## What VoiceOver can get wrong
 
 - **A text can be cut at 64 characters**, counted in UTF-16 units, often in the middle of a word. Not every long text is cut, and why some are is not known. TalkOver marks every text of exactly that length with `"possiblyTruncated":true`. Part of the label, the role or the hint may be missing from such a text.
-- **VoiceOver can get stuck.** Now and then it stays in one place in the middle of a screen, also on the second try. The walk then ends with `stayed` and exit code 0, just like a normal end. It was seen more often on screens that scroll, and why it happens is not known. Turning VoiceOver off and on nearly always cures it, and every run does that first, but that is no guarantee. Compare the steps with the tree, and walk again when elements are missing.
+- **VoiceOver can get stuck.** Now and then it stays in one place in the middle of a screen, also on the second try. The walk then ends with `stayed` and exit code 0, just like a normal end. It was seen more often on screens that scroll, and why it happens is not known. Turning VoiceOver off and on nearly always cures it, and every walk does that first, but that is no guarantee. Compare the steps with the tree, and walk again when elements are missing.
 - **Equal neighbours in a list that scrolls.** When VoiceOver scrolls, `moved` can be `null`, and then two rows with the same words count as a repeat. A higher `--max-repeats` helps.
 - **Two elements with the same frame** look like one element read twice. The second comes as a `stay` line, and `steps` is one too low. An element with custom actions does this: VoiceOver reads it a second time, with the hint about its actions.
 - **Something that moves all the time**, such as a spinner, makes it hard to see that VoiceOver stayed. The last element then mostly comes back as steps with `repeat`.
@@ -33,7 +33,7 @@ TalkOver is young. This page says plainly what it cannot do, what has not been t
 
 ## What the lines cannot tell
 
-- **`ring` is `null`** when the Caption Panel covers its lower side, when it is not clear which shape is VoiceOver's, or when VoiceOver draws no ring.
+- **`ring` is `null`** when the Caption Panel covers its lower side, when it is not clear which shape is VoiceOver's, when VoiceOver draws no ring, or on a screen that is not 3 pixels per point or is turned.
 - **Apple does not say which element VoiceOver is on.** `hasFocus` in the tree does not follow VoiceOver: it stays `false` for every element. The frame in `ring` is the way to find the element in the tree.
 - **The tree has no headings.** A text with the header trait is a `staticText`. The tree has no other traits either, no custom actions, and no difference between a group and a plain element: both are `other`. XCUITest does not give them.
 - **TalkOver reports and does not judge.** It never says whether a screen is accessible. What the words mean for the people who use your app is up to you, or to the tool that reads the lines.

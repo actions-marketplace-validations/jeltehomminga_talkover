@@ -17,7 +17,7 @@ No. You need the app installed and running in a booted simulator, on the screen 
 
 ## Which frameworks does it work with?
 
-Anything the simulator runs. TalkOver does not look inside your app: it listens to VoiceOver and looks at the screen. So UIKit, SwiftUI and React Native are all the same to it. There are recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/).
+A walk does not look inside your app: it listens to VoiceOver and looks at the screen, so how the app is built should not matter. The tree and the audit read what XCUITest gives of the app. Not every framework has been tried. There are recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/).
 
 ## Will it tell me whether my app is accessible?
 

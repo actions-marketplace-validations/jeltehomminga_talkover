@@ -11,7 +11,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'TalkOver',
-      customCss: ['./src/styles/custom.css'],
+      components: { Search: './src/components/Search.astro' },
       // Wrapped code needs no sideways scrolling, which a keyboard cannot reach in a plain <pre>.
       expressiveCode: { defaultProps: { wrap: true } },
       description: 'Drives VoiceOver in the iOS Simulator and prints what it says, as JSON lines.',
