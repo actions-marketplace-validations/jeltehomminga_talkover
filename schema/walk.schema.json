@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "A line of a TalkOver walk",
-  "description": "One line on stdout of `talkover walk` (ios/run.sh walk): a start line, step and stay lines, and an end line. Each is a JSON object with its keys in a fixed order, the order of `properties` below. A new field can come without a new schemaVersion, so a reader should skip keys it does not know; this schema refuses them, so that it changes when the lines do.",
+  "description": "One line on stdout of `talkover walk` (ios/run.sh walk): a start line, step and stay lines, and an end line. Each is a JSON object with its keys in a fixed order, the order of `properties` below. A new field can come without a new schemaVersion, so this schema allows keys it does not list, and a reader should skip keys it does not know.",
   "oneOf": [
     { "$ref": "#/$defs/start" },
     { "$ref": "#/$defs/step" },
@@ -20,8 +20,7 @@
         "ios": { "description": "The version of iOS in the simulator, as the runner reads it.", "type": "string" },
         "bundleId": { "description": "The app that was walked.", "type": "string" }
       },
-      "required": ["type", "schemaVersion", "runner", "xcode", "ios", "bundleId"],
-      "additionalProperties": false
+      "required": ["type", "schemaVersion", "runner", "xcode", "ios", "bundleId"]
     },
     "step": {
       "description": "The first element, and every move forward after which VoiceOver was in another place, or the screen could not show where it was.",
@@ -47,8 +46,7 @@
       "allOf": [
         { "$ref": "#/$defs/speech" },
         { "if": { "required": ["repeat"] }, "then": { "properties": { "moved": { "const": null } } } }
-      ],
-      "additionalProperties": false
+      ]
     },
     "stay": {
       "description": "A move forward after which VoiceOver was still in the same place.",
@@ -65,8 +63,7 @@
         "picture": { "$ref": "#/$defs/picture" }
       },
       "required": ["type", "schemaVersion", "utterance", "moved", "ring", "seconds"],
-      "allOf": [{ "$ref": "#/$defs/speech" }],
-      "additionalProperties": false
+      "allOf": [{ "$ref": "#/$defs/speech" }]
     },
     "end": {
       "description": "The last line.",
@@ -88,8 +85,7 @@
       "required": ["type", "schemaVersion", "reason", "steps"],
       "if": { "properties": { "reason": { "const": "error" } } },
       "then": { "required": ["message"] },
-      "else": { "not": { "required": ["message"] } },
-      "additionalProperties": false
+      "else": { "not": { "required": ["message"] } }
     },
     "schemaVersion": {
       "description": "The shape of the line. It goes up when a field is renamed, removed, or changes its type or meaning.",
@@ -132,8 +128,7 @@
         "width": { "type": "number", "minimum": 0 },
         "height": { "type": "number", "minimum": 0 }
       },
-      "required": ["x", "y", "width", "height"],
-      "additionalProperties": false
+      "required": ["x", "y", "width", "height"]
     },
     "seconds": {
       "description": "How long Apple's call took, with at most two decimals. For information only.",
