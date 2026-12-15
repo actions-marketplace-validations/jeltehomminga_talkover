@@ -1,0 +1,58 @@
+name: VoiceOver said something odd
+description: A walk gave speech you did not expect, missed an element, or stopped too early.
+labels: ["voiceover-output", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Odd speech can come from the app, from VoiceOver or from TalkOver, and an example helps to find out which.
+
+        Before you paste JSON lines or pictures, remove private data from them: names, addresses, account numbers, anything from a real user or a client's app. A transcript holds every text that VoiceOver read on the screen.
+  - type: input
+    id: ios
+    attributes:
+      label: iOS version
+      placeholder: "27.2"
+    validations:
+      required: true
+  - type: input
+    id: xcode
+    attributes:
+      label: Xcode version
+      placeholder: "27.2"
+    validations:
+      required: true
+  - type: textarea
+    id: app
+    attributes:
+      label: The app, or a small example
+      description: A public app and its screen, or a small SwiftUI, UIKit or React Native view that shows the same thing. Put code between lines of three backticks.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected VoiceOver to say
+      description: At which element, and why. If you checked it with VoiceOver on a device, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: lines
+    attributes:
+      label: The JSON lines
+      description: The lines of the walk, from `start` to `end`, with private data removed.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture, if any
+      description: Drag a screenshot here, for instance the `picture` of the stop. Say in words what it shows, for people who cannot see it.
+  - type: checkboxes
+    id: private-data
+    attributes:
+      label: Private data
+      options:
+        - label: I removed private data from the lines and the pictures.
+          required: true

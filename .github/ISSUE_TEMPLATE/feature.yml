@@ -1,0 +1,32 @@
+name: Feature
+description: An idea for a new command, option or field.
+labels: ["feature", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the idea. Have a look at ROADMAP.md first: it may be planned already. If you add an example, a transcript or a picture, remove private data from it: names, addresses, account numbers, anything from a real user or a client's app.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do
+      description: The task you have, in your own words. What do you test, and what is missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How TalkOver could help
+      description: A command, an option or a field you have in mind, if any.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you work around it now, if you do.
+  - type: checkboxes
+    id: private-data
+    attributes:
+      label: Private data
+      options:
+        - label: I removed private data from examples, transcripts and pictures.
+          required: true
