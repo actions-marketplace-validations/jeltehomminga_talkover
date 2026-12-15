@@ -102,14 +102,14 @@ say() {
   printf '%s\n' "$1" | tee -a "$FAKE/said-$udid" >> "$TALKOVER_OUTPUT"
 }
 : > "$FAKE/said-$udid"
-say '{"type":"start","runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+say '{"type":"start","schemaVersion":1,"runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
 if [[ $method == testTurn ]]; then
-  say "{\"type\":\"end\",\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
+  say "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
   exit
 fi
 if [[ $method == testTree ]]; then
-  say '{"type":"tree","root":{"type":"application","children":[]}}'
-  say '{"type":"end","reason":"done","elements":1}'
+  say '{"type":"tree","schemaVersion":1,"root":{"type":"application","children":[]}}'
+  say '{"type":"end","schemaVersion":1,"reason":"done","elements":1}'
   exit
 fi
 if [[ $method == testAudit ]]; then
@@ -127,21 +127,21 @@ for ((step = 1; step <= FAKE_STEPS; step++)); do
     break
   fi
   if [[ $method == testAudit ]]; then
-    say '{"type":"issue","kind":"contrast","summary":"Contrast failed","detail":"…","element":null}'
+    say '{"type":"issue","schemaVersion":1,"kind":"contrast","summary":"Contrast failed","detail":"…","element":null}'
     continue
   fi
   # Escapes, a letter of two bytes, and more than one sysread of text.
-  say "{\"type\":\"step\",\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
+  say "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
   [[ $FAKE_MODE != crash* ]] || exit 65
 done
 [[ $FAKE_MODE != error ]] || end='"reason":"error","message":"The app \"x\" is not running."'
 if [[ $FAKE_MODE == incomplete ]]; then
-  say '{"type":"error","kind":"dynamicType","message":"no such thing"}'
+  say '{"type":"error","schemaVersion":1,"kind":"dynamicType","message":"no such thing"}'
   end='"reason":"incomplete"'
 fi
 [[ $FAKE_MODE != slow-off ]] || sleep 1.5
 echo 0 > "$FAKE/voiceover-$udid"
-[[ $FAKE_MODE == no-end ]] || say "{\"type\":\"end\",$end,\"$count\":$((step - 1))}"
+[[ $FAKE_MODE == no-end ]] || say "{\"type\":\"end\",\"schemaVersion\":1,$end,\"$count\":$((step - 1))}"
 END
 
 chmod +x "$work"/bin/*

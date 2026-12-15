@@ -4,10 +4,16 @@ import Foundation
 
 /// Appends JSON lines to a file that another process is reading.
 struct JSONLines {
+  /// Goes up when a field of a line is renamed, removed, or changes its type or meaning. New fields keep it.
+  static let schemaVersion = 1
+
   let path: String
 
   /// Takes a list and not an `Encodable` type: JSONEncoder does not keep the order of keys, and people read these lines too.
+  /// `schemaVersion` comes right after the first field, `type`.
   func write(_ fields: [(String, any Encodable)]) throws {
+    var fields = fields
+    fields.insert(("schemaVersion", Self.schemaVersion), at: min(1, fields.count))
     let line = try object(fields) + "\n"
     let file = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
     defer { try? file.close() }

@@ -232,13 +232,14 @@ let file = FileManager.default.temporaryDirectory.appending(path: "talkover-\(ge
 try Data().write(to: file)
 let noRing: Ring? = nil
 try JSONLines(path: file.path).write([
-  ("ring", Ring(x: 16, y: 170.666, width: 96, height: 0.5)), ("none", noRing), ("rings", [ring(button)]),
+  ("type", "step"), ("ring", Ring(x: 16, y: 170.666, width: 96, height: 0.5)), ("none", noRing),
+  ("rings", [ring(button)]),
 ])
 check(
-  "an object keeps its order and has two decimals, also in a list",
+  "schemaVersion 1 after type; an object keeps its order and has two decimals, also in a list",
   try String(contentsOf: file, encoding: .utf8)
-    == #"{"ring":{"x":16,"y":170.67,"width":96,"height":0.5},"none":null,"rings":[{"x":40,"y":50,"width":100,"height":44}]}"#
-    + "\n")
+    == #"{"type":"step","schemaVersion":1,"ring":{"x":16,"y":170.67,"width":96,"height":0.5},"none":null,"#
+    + #""rings":[{"x":40,"y":50,"width":100,"height":44}]}"# + "\n")
 try FileManager.default.removeItem(at: file)
 
 exit(failed ? 1 : 0)
