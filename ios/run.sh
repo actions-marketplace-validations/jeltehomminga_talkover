@@ -80,6 +80,13 @@ udid=${(U)option[--udid]}
   fail "$option[--udid] is not the UDID of a simulator. xcrun simctl list devices shows them."
 pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
 
+# One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
+# until this script and xcodebuild are both gone, also after a kill -9 of this script. Before the checks,
+# which take a second: a caller that turns the simulator back waits for this lock, so it must come first.
+exec 9> "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock" || exit 1
+# Up to 5 seconds: another tool may hold the lock for a moment.
+lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
+
 cd "${0:A:h}" || exit 1
 
 found=$(xcodebuild -version 2>&1)
@@ -89,11 +96,6 @@ found=$(xcrun simctl getenv "$udid" SIMULATOR_RUNTIME_VERSION 2>&1) ||
   fail "Simulator $udid is not booted or does not exist. simctl says: $found"
 [[ $found == "$version" ]] || fail "The runner needs a simulator with iOS $version. $udid has iOS $found."
 
-# One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
-# until this script and xcodebuild are both gone, also after a kill -9 of this script.
-exec 9> "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock" || exit 1
-# Up to 5 seconds: another tool may hold the lock for a moment.
-lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 
 run=$(mktemp -d) || exit 1
