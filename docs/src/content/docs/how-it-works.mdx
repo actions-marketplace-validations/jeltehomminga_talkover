@@ -41,6 +41,7 @@ Your options travel as environment variables. `run.sh` sets them with the prefix
 | `TALKOVER_XCODE` | The version of Xcode, for the `start` line |
 | `TALKOVER_BUNDLE_ID` | Your app |
 | `TALKOVER_MAX_REPEATS`, `TALKOVER_MAX_SILENT`, `TALKOVER_MAX_MOVES` | The limits of a walk |
+| `TALKOVER_PAUSE` | The seconds a walk waits after each line, `0` without `--pause` |
 | `TALKOVER_PICTURES` | The full path of the folder for the screenshots of a walk, or empty |
 | `TALKOVER_KINDS` | The kinds of an audit, with commas |
 | `TALKOVER_ORIENTATION` | `portrait` or `landscape`, for a turn |
@@ -62,6 +63,12 @@ VoiceOver mostly starts on the first element, but an app or iOS can put it elsew
 The last move back becomes step 1. That is why step 1 has `"moved":false` or `"moved":null`, and why its `seconds` is that of a move that stayed: 2.29 in the walk of Settings. When VoiceOver has not stayed after 200 moves back, the walk ends with an error.
 
 Then the walk goes forward. Before every move, the runner checks that nobody asked it to stop and that your app is still in front. It moves VoiceOver one element, takes a screenshot, finds VoiceOver's ring in it and writes one line.
+
+## The pause
+
+Apple's call returns as soon as VoiceOver has its text, mostly after half a second, and the next move then cuts off what VoiceOver is saying. With `--pause`, the runner waits that many seconds after each `step` and `stay` line, step 1 and the last one too, so that you hear each stop to its end. It waits in tenths of a second and checks for a stop between them, so a stop ends the walk as quickly as without a pause.
+
+The pause is no move: it changes no field and no way a walk ends. A line's `seconds` leaves it out and stays the time of Apple's call alone, so lines with and without a pause can be compared. Apple's service gives no sign that VoiceOver has finished speaking, so the pause is a fixed time, and a text that takes longer to say than the pause is still cut off.
 
 ## Where VoiceOver is
 
@@ -152,7 +159,7 @@ Keep `-k`. Without it, `lockf` removes the file afterwards, and a later run then
 VoiceOver is off after every command, also when it was on before.
 
 - **A normal end.** For a walk, an audit and a tree dump, the runner turns VoiceOver off before it writes the `end` line. So when you read that line, VoiceOver is off. If it does not go off, the `end` line says `error`.
-- **A stop.** SIGINT (Ctrl-C), SIGTERM or SIGHUP, a reader of stdout that went away, such as `| head -1`, or the end of the process that started `run.sh`. Then `run.sh` creates the stop file. The runner sees it before its next move, turns VoiceOver off and writes an `end` line with `error`. A walk can take up to 20 seconds more for that.
+- **A stop.** SIGINT (Ctrl-C), SIGTERM or SIGHUP, a reader of stdout that went away, such as `| head -1`, or the end of the process that started `run.sh`. Then `run.sh` creates the stop file. The runner sees it before its next move, or within a tenth of a second during a [pause](#the-pause), turns VoiceOver off and writes an `end` line with `error`. A walk can take up to 20 seconds more for that.
 - **`run.sh` is killed.** The runner sees that the process in `TALKOVER_PID` is gone, and stops in the same way.
 - **The runner crashes, or xcodebuild is killed.** There is no `end` line. `run.sh` sees that VoiceOver is still on and starts `testTurnOff`, which does only that. If VoiceOver is still on after it, `run.sh` says so on stderr and exits with 1.
 - **The runner hangs.** If xcodebuild has not ended 60 seconds after a stop, `run.sh` kills it, and starts `testTurnOff` when VoiceOver is still on.

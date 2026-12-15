@@ -20,6 +20,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.m4a': 'audio/mp4',
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
   '.xml': 'application/xml',
@@ -85,6 +86,11 @@ async function main() {
       await tab.goto(origin + base + page);
       // Lazy images far down a page are never fetched, so a missing one would not count as failed.
       await tab.evaluate(() => Promise.all([...document.images].map((img) => ((img.loading = 'eager'), img.decode().catch(() => {})))));
+      // With preload="none" the browser never fetches an audio file, so a wrong path would pass too.
+      for (const src of await tab.evaluate(() => [...document.querySelectorAll('audio[src], audio source[src]')].map((a) => a.src))) {
+        const answer = await tab.request.get(src);
+        if (!answer.ok()) failed.push(`HTTP ${answer.status()} ${src}`);
+      }
       ({ violations, incomplete } = await new AxeBuilder({ page: tab }).withTags(tags).analyze());
     } catch (error) {
       violations = [{ id: 'not-checked', impact: 'critical', help: error.message.split('\n')[0], nodes: [] }];
