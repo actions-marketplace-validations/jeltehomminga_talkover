@@ -103,7 +103,7 @@ struct Picture {
     ]
     let whole = sides.filter { !$0.cut }
     guard !whole.isEmpty, whole.allSatisfy(\.isUnbroken) else { return nil }
-    // iOS draws two kinds, see docs/runner.md: 6 pixels with an edge on both sides, or 5 with an edge outside only.
+    // iOS draws two kinds, see README.md: 6 pixels with an edge on both sides, or 5 with an edge outside only.
     let outside: [Int]
     var isClear = true
     if whole.allSatisfy({ $0.middle.outsideOfWide(line, edge) != nil }),

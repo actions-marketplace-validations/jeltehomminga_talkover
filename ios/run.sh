@@ -1,8 +1,8 @@
 #!/bin/zsh -f
-# Walks the screen that is showing in a booted iOS Simulator with VoiceOver, or runs Apple's accessibility
-# audit on it, and prints one JSON line per step or issue; everything from xcodebuild goes to a log file.
-# docs/runner.md describes the lines, and how this script and the runner talk. The runner is built first
-# when its source has changed.
+# Walks the screen that is showing in a booted iOS Simulator with VoiceOver, runs Apple's accessibility
+# audit on it, or dumps its accessibility tree, and prints JSON lines; everything from xcodebuild goes to a
+# log file. README.md describes the lines, and how this script and the runner talk. The runner is built
+# first when its source has changed.
 #
 # zsh, not bash: a command that a script starts with & ignores SIGINT from its first moment. bash cannot
 # trap a signal that was ignored at the start, zsh can.
@@ -15,6 +15,7 @@ version=27.2 # of Xcode and iOS. On 27.0 VoiceOver breaks after it was turned of
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
 usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
+       $0 tree --udid <udid> --bundle-id <id>
 The kinds, all by default: ${(j:, :)kinds}."
 
 # In a subshell: zsh ends a script when a write to a closed stderr fails, and we still have to turn VoiceOver off.
@@ -36,6 +37,11 @@ case $command in
     method=testAudit
     allowed=(--udid --bundle-id --kinds)
     stopping="The audit ends when the kind that is running is done."
+    ;;
+  tree)
+    method=testTree
+    allowed=(--udid --bundle-id)
+    stopping="The tree dump ends when its snapshot is done."
     ;;
   *) fail "$usage" ;;
 esac

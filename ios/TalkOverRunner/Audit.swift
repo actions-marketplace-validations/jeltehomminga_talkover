@@ -72,13 +72,19 @@ struct Element: JSONObject {
   init(_ element: XCUIElement) {
     // Not element.label and so on: those fail the test when the element is gone.
     let snapshot = try? element.snapshot()
-    type = snapshot.flatMap { Int(exactly: $0.elementType.rawValue) }.flatMap { Self.types.indices.contains($0) ? Self.types[$0] : nil }
+    type = snapshot.flatMap { Self.name(of: $0.elementType) }
     label = snapshot?.label
     identifier = snapshot?.identifier
-    // JSON has no infinite or missing numbers, and Apple's empty frames do.
-    frame = snapshot.map(\.frame).flatMap { frame in
-      [frame.minX, frame.minY, frame.width, frame.height].allSatisfy { abs($0) < 1e6 } ? frame : nil
-    }
+    frame = snapshot.flatMap { Self.frame($0.frame) }
+  }
+
+  static func name(of type: XCUIElement.ElementType) -> String? {
+    Int(exactly: type.rawValue).flatMap { types.indices.contains($0) ? types[$0] : nil }
+  }
+
+  /// JSON has no infinite or missing numbers, and Apple's empty frames do.
+  static func frame(_ frame: CGRect) -> CGRect? {
+    [frame.minX, frame.minY, frame.width, frame.height].allSatisfy { abs($0) < 1e6 } ? frame : nil
   }
 
   var fields: [(String, any Encodable)] {

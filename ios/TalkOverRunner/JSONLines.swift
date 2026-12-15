@@ -18,7 +18,10 @@ struct JSONLines {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
     let pairs = try fields.map { key, value in
-      "\"\(key)\":" + (try (value as? any JSONObject).map { try object($0.fields) }
+      if let objects = value as? [any JSONObject] {
+        return "\"\(key)\":[" + (try objects.map { try object($0.fields) }.joined(separator: ",")) + "]"
+      }
+      return "\"\(key)\":" + (try (value as? any JSONObject).map { try object($0.fields) }
         ?? String(decoding: try encoder.encode(value), as: UTF8.self))
     }
     return "{\(pairs.joined(separator: ","))}"

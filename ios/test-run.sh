@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the runner without a simulator, in about 20 seconds: tests/main.swift, and run.sh as a copy next
 # to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
-# xcodebuild plays the Swift runner as docs/runner.md describes it.
+# xcodebuild plays the Swift runner as README.md describes it.
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -101,6 +101,11 @@ say() {
 }
 : > "$FAKE/said-$udid"
 say '{"type":"start","runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+if [[ $method == testTree ]]; then
+  say '{"type":"tree","root":{"type":"application","children":[]}}'
+  say '{"type":"end","reason":"done","elements":1}'
+  exit
+fi
 if [[ $method == testAudit ]]; then
   echo 0 > "$FAKE/voiceover-$udid"
   end='"reason":"done"' count=issues
@@ -364,5 +369,11 @@ kill -INT $pid
 wait $pid
 [[ $? == 1 ]] && free && printed && said "The audit ended with an error: stopped" && ! said "Turning VoiceOver off"
 check "SIGINT during an audit: exit 1, lock free, end line printed, and no word of VoiceOver"
+
+echo "# A tree dump"
+: > "$FAKE/methods"
+"$runner/run.sh" tree --bundle-id com.example.app --udid $A > "$work/out" 2> "$work/err" && printed &&
+  [[ $(cat "$FAKE/methods") == testTree ]]
+check "a tree dump: stdout byte for byte, exit 0, and nothing but testTree was started"
 
 exit $failed
