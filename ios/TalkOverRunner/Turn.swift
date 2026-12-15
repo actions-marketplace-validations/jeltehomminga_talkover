@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// Turns the simulator as a person turns a phone. It needs no app, so that it can also turn a simulator back whose app is gone.

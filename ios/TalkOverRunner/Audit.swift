@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// Runs Apple's accessibility audit on the screen that is showing and writes a line for every issue, in Apple's words.

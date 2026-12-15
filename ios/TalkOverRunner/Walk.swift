@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// Walks the screen that is showing with VoiceOver, from the first element to the last, and writes a line for every step.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// What a walk, an audit and a tree dump share: the parameters from `run.sh`, the app, the first and the last line, and when to stop.

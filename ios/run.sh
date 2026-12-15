@@ -1,4 +1,6 @@
 #!/bin/zsh -f
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
 # Walks the screen that is showing in a booted iOS Simulator with VoiceOver, runs Apple's accessibility
 # audit on it, or dumps its accessibility tree, and prints JSON lines; everything from xcodebuild goes to a
 # log file. README.md describes the lines, and how this script and the runner talk. The runner is built
