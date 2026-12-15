@@ -10,7 +10,7 @@ You need macOS with Xcode 27.2. The checks need no simulator:
 ios/test-run.sh
 ```
 
-It takes about 30 seconds. It checks how the ring and the end of a walk are found, on drawn pictures, the form of the JSON lines, and `run.sh` with fakes of Xcode's commands. Run it before every pull request, and paste its last lines into the pull request.
+It takes under a minute. It checks how the ring and the end of a walk are found, on drawn pictures, the form of the JSON lines, and `run.sh` with fakes of Xcode's commands. Run it before every pull request, and paste its last lines into the pull request.
 
 A real walk needs a booted simulator with iOS 27.2: see the quick start in the [README](README.md#quick-start). The first run builds the runner into `ios/build/`, which is not in git.
 
