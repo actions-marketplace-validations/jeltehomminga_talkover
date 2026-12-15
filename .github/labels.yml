@@ -1,0 +1,16 @@
+# The labels that the issue forms in ISSUE_TEMPLATE/ set: name, color and description.
+# No tool reads this file yet. Its form is the one crazy-max/ghaction-github-labeler reads;
+# wiring that up is for CI later. Until then, make these labels by hand on the repo's Labels page.
+
+- name: "bug"
+  color: "#d73a4a"
+  description: "Something does not work as the docs say"
+- name: "feature"
+  color: "#a2eeef"
+  description: "A new command, option or field"
+- name: "voiceover-output"
+  color: "#5319e7"
+  description: "VoiceOver said something odd in a walk"
+- name: "needs-triage"
+  color: "#ededed"
+  description: "Not looked at yet"
