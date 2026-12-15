@@ -1,5 +1,70 @@
 ---
-title: quick-start
+title: Quick start
+description: Walk Apple's Settings app with VoiceOver in three lines, and read what it said.
 ---
 
-To be written.
+You need a Mac with Xcode 27.2 and an iPhone simulator with iOS 27.2 that is booted. Nothing else: TalkOver uses only what comes with macOS and Xcode.
+
+## Three lines
+
+In a clone of TalkOver:
+
+```sh
+UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+xcrun simctl launch "$UDID" com.apple.Preferences
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12
+```
+
+The first line takes the first booted simulator. The second opens Settings on it. The third walks Settings with VoiceOver: twelve moves forward, from the first element.
+
+The first run builds TalkOver's runner, which takes 5 to 8 seconds. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
+
+## What you get
+
+Every line on stdout is one JSON object. Messages, such as the path of the build log, go to stderr. A walk of Settings on 15 December 2026 began like this:
+
+```json
+{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"step","index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.29}
+{"type":"step","index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51}
+{"type":"step","index":3,"utterance":"General Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":293.33,"width":370,"height":52},"seconds":0.52}
+```
+
+and ended with:
+
+```json
+{"type":"end","reason":"limit","steps":13}
+```
+
+## How to read it
+
+- **`start`** says which runner, Xcode and iOS made the walk, and which app. Keep it with the lines: it is how you know later what was tested.
+- **`step`** is one place where VoiceOver stopped. `utterance` is what it said, unchanged. `null` means it said nothing there.
+- **`possiblyTruncated`** is `true` when the text is exactly 64 characters long. VoiceOver sometimes cuts a text there, as in step 2.
+- **`moved`** says whether the ring went somewhere else. **`ring`** is where it stood, in points from the top left of the screen.
+- **`end`** says why the walk stopped. Here it is `limit`: the twelve moves asked for. Without `--max-moves 12`, the walk goes on until VoiceOver stays in the same place twice, or until one of the other limits on the page [JSON output](/talkover/json-output/).
+
+To read only the words, in order:
+
+```sh
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 \
+  | jq -r 'select(.type == "step") | "\(.index). \(.utterance // "(no speech)")"'
+```
+
+```text
+1. Settings Heading
+2. Apple Account , Sign in to access your iCloud data, the App Stor
+3. General Button
+4. Accessibility Button
+5. Action Button Button
+6. Appearance Button
+7. Camera Button
+8. Home Screen & App Library Button
+9. Search Button
+10. Siri Button
+11. StandBy Button
+12. Screen Time Button
+13. Passcode Button
+```
+
+To walk your own app, start it in the simulator on the screen you want to hear, and give its bundle id: see the recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/).
