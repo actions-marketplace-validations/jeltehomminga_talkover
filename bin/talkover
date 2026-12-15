@@ -1,0 +1,6 @@
+#!/bin/zsh -f
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
+# The talkover command: talkover walk …, talkover doctor and the others go to ios/run.sh, also through a symlink.
+# exec, so that run.sh has the caller as its parent and gets its signals.
+exec "${0:A:h:h}/ios/run.sh" "$@"

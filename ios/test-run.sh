@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 The TalkOver contributors
 # SPDX-License-Identifier: Apache-2.0
 # Checks the runner without a simulator, in about 30 seconds: tests/main.swift, and run.sh as a copy next
-# to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
-# xcodebuild plays the Swift runner as README.md describes it.
+# to a dummy project, with fakes of xcodebuild, xcrun, getconf, mktemp and osascript first on PATH. The fake
+# xcodebuild plays the Swift runner as docs/src/content/docs/json-output.md describes it.
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -17,6 +17,8 @@ C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
 D=DDDDDDDD-0000-0000-0000-00000000000D # not booted
 mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/"{xcuserdata,xcshareddata} "$runner/TalkOverRunner"
 cp run.sh "$runner/"
+mkdir -p "$work/checkout/bin" && cp ../bin/talkover "$work/checkout/bin/" && ln -s "$runner" "$work/checkout/ios"
+ln -s "$work/checkout/bin/talkover" "$work/bin/talkover" # as an installed command
 echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
 echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
 echo 27.2 > "$FAKE/xcode"
@@ -51,7 +53,15 @@ case "$2 $3" in
   "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
   "getenv "*) echo 27.2 ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
+  "list runtimes") echo "iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
+  "list devices") printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " \
+    "-- iOS 27.2 --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
 esac
+END
+
+cat > "$work/bin/osascript" << 'END'
+#!/bin/bash
+echo false # the Mac's sound is not muted
 END
 
 cat > "$work/bin/xcodebuild" << 'END'
@@ -393,5 +403,18 @@ echo "# A turn"
 "$runner/run.sh" turn --orientation landscape --udid $A > "$work/out" 2> "$work/err" && printed &&
   [[ $(cat "$FAKE/methods") == testTurn ]] && parameters | grep -qx TALKOVER_ORIENTATION=landscape
 check "a turn, without an app: stdout byte for byte, exit 0, only testTurn, with the orientation"
+
+echo "# Doctor"
+"$runner/run.sh" doctor > "$work/out" 2> "$work/err" && ! grep -q '"ok":false' "$work/out" &&
+  ! grep -qv '^{"type":"[a-z]*","schemaVersion":1,' "$work/out" && grep -q '"name":"lock","ok":true' "$work/out" &&
+  [[ $(tail -1 "$work/out") == '{"type":"end","schemaVersion":1,"ok":true,'* ]] && said "checks passed"
+check "doctor, one booted simulator with iOS 27.2: every check passes, also its lock, schemaVersion 1 on every line, exit 0"
+echo 27.0 > "$FAKE/xcode"
+before=$(ls -l "$FAKE" "$runner")
+talkover doctor --udid $D > "$work/out" 2> "$work/err"
+[[ $? == 1 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
+  [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
+check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
+echo 27.2 > "$FAKE/xcode"
 
 exit $failed
