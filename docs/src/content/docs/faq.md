@@ -1,5 +1,54 @@
 ---
-title: faq
+title: FAQ
+description: Short answers to the first questions people ask about TalkOver.
 ---
 
-To be written.
+## Does it work on a real iPhone?
+
+No. TalkOver runs in the iOS Simulator only.
+
+## Does it work on Android?
+
+No. It drives VoiceOver, Apple's screen reader, through Apple's test tools for iOS.
+
+## Do I need the source code of my app?
+
+No. You need the app installed and running in a booted simulator, on the screen you want to hear, and its bundle ID. TalkOver brings the app to the front and leaves it on that screen. It does not build your app or start it again.
+
+## Which frameworks does it work with?
+
+Anything the simulator runs. TalkOver does not look inside your app: it listens to VoiceOver and looks at the screen. So UIKit, SwiftUI and React Native are all the same to it. There are recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/).
+
+## Will it tell me whether my app is accessible?
+
+No. It gives you evidence, never a verdict: what VoiceOver said at each element and in which order, where its ring was, Apple's audit in Apple's own words, and the accessibility tree. What that means for the people who use your app is for you to decide, or for the tool that reads the lines.
+
+## Does it make sound? Can I mute the Mac?
+
+VoiceOver speaks aloud during a walk. Whether a walk works the same with the Mac muted has not been tried yet.
+
+## Can it run in CI?
+
+Not tried yet. It needs a Mac with Xcode 27.2 and an iOS 27.2 simulator runtime, a booted simulator, and your app running on the right screen. Let your script wait for `run.sh`: a run stops when the process that started it ends. The exit code and the `end` line tell the script how it went.
+
+## Why does a text end in the middle of a word?
+
+VoiceOver sometimes cuts a text at 64 characters, counted in UTF-16 units. In Settings, the Apple Account row comes back as `"Apple Account , Sign in to access your iCloud data, the App Stor"`. TalkOver cannot tell a cut text from one that is exactly that long, so it marks every text of 64 units with `"possiblyTruncated":true`. Not every long text is cut. The space before the comma is VoiceOver's too.
+
+## Why is `moved` null?
+
+The screenshot could not show whether VoiceOver moved. Often VoiceOver scrolled the screen to reach the next element, as on the step to Screen Time in the walk of Settings. It also happens when the ring cannot be seen, for instance under the Caption Panel, or on a screen that does not have 3 pixels per point. Then TalkOver goes by the words: the same text again gets a `repeat` field. The details are in [did VoiceOver move?](/talkover/how-it-works/#did-voiceover-move)
+
+## How long does a walk take?
+
+In the walk of Settings, each move to a new element took about half a second. A move after which VoiceOver stays takes about 2.3 seconds, and a walk usually has two at the start, to find the first element, and two at the end, at the last one. A silent element takes about 9 seconds. Add the time to start and end xcodebuild, and to turn VoiceOver on and off. The first run also builds the runner, in 5 to 8 seconds.
+
+A tree dump takes 4 to 6 seconds and a turn 4 to 7, nearly all of it to start and end xcodebuild.
+
+## Can I run two at once?
+
+On two simulators, yes. On one simulator, no: a second run waits up to 5 seconds for the first, then is refused.
+
+## What does a run leave behind?
+
+VoiceOver is off afterwards, also when it was on before. The runner app and a few files stay: see [what stays behind](/talkover/limits/#what-stays-behind).

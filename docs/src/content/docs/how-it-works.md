@@ -1,5 +1,167 @@
 ---
-title: how-it-works
+title: How it works
+description: How TalkOver drives VoiceOver through Apple's test service, finds where VoiceOver is, and turns it off again on every way out.
 ---
 
-To be written.
+TalkOver has two parts. `ios/run.sh` is the command you run on your Mac. The runner is a small UI-test bundle, `dev.talkover.runner`, that runs in the simulator next to your app. The script starts the runner, hands it your options and copies its lines to your terminal. The runner does the work.
+
+## Apple's VoiceOver service
+
+XCUITest, Apple's framework for UI tests, has a service for VoiceOver: `XCUIVoiceOverService`, at `XCUIDevice.shared.voiceOverService`. With it, a test can turn VoiceOver on and off, move it to the next or the previous element, and read what it said. When VoiceOver says nothing, the call ends with Apple's error `noSpeech`.
+
+That is all the service gives. It does not say which element VoiceOver is on, or whether a move went anywhere. The runner learns those from screenshots: see [where VoiceOver is](#where-voiceover-is).
+
+## How run.sh starts the runner
+
+1. It checks your options and takes the [lock for the simulator](#one-run-per-simulator).
+2. It checks that `xcodebuild` is Xcode 27.2 and that the simulator runs iOS 27.2.
+3. It builds the runner when there is no build yet, or when a source is newer than the build: `project.pbxproj`, the shared scheme or a file in `ios/TalkOverRunner/`. A build takes 5 to 8 seconds. It goes to `ios/build/`, which is not in git.
+4. It starts one test method with `xcodebuild test-without-building`, and copies each new line of the runner to stdout.
+
+Each command is one test method in `TalkOverRunner/VoiceOverTests`. They are test methods only because xcodebuild can start nothing else; none of them tests anything.
+
+| Test method | Started by |
+|---|---|
+| `testWalk` | `walk` |
+| `testAudit` | `audit` |
+| `testTree` | `tree` |
+| `testTurn` | `turn` |
+| `testTurnOff` | `run.sh` itself, only when VoiceOver is still on at the end |
+
+Your options travel as environment variables. `run.sh` sets them with the prefix `TEST_RUNNER_`. xcodebuild takes the prefix off and passes them on, so the runner reads these:
+
+| Variable | What it holds |
+|---|---|
+| `TALKOVER_OUTPUT` | The file the runner appends its JSON lines to |
+| `TALKOVER_STOP` | A file that does not exist yet. When it appears, the runner stops |
+| `TALKOVER_PID` | The process ID of `run.sh`. When that process is gone, the runner stops |
+| `TALKOVER_XCODE` | The version of Xcode, for the `start` line |
+| `TALKOVER_BUNDLE_ID` | Your app |
+| `TALKOVER_MAX_REPEATS`, `TALKOVER_MAX_SILENT`, `TALKOVER_MAX_MOVES` | The limits of a walk |
+| `TALKOVER_PICTURES` | The full path of the folder for the screenshots of a walk, or empty |
+| `TALKOVER_KINDS` | The kinds of an audit, with commas |
+| `TALKOVER_ORIENTATION` | `portrait` or `landscape`, for a turn |
+
+The runner writes each line with a single `write()`, so a reader never sees half a line. Everything xcodebuild prints goes to a log file in a temp folder, and `run.sh` puts its path on stderr.
+
+xcodebuild runs in a session of its own, not as a child of `run.sh`. A caller that kills the process group of `run.sh` would otherwise kill xcodebuild too, and leave VoiceOver on.
+
+## Before a walk
+
+Your app has to be running already, on the screen you want to hear. The runner brings it to the front. It does not start it again, so the app keeps its screen. When the app is not running, the walk ends with an error that says so.
+
+Then the runner turns VoiceOver off, also when it was on, and takes a screenshot of the screen as it is. Only then does it turn VoiceOver on. So every walk starts with a fresh VoiceOver, and the runner has a picture without VoiceOver to compare with.
+
+## The first element
+
+VoiceOver mostly starts on the first element, but an app or iOS can put it elsewhere. Its first words also have the app's name in front of them. So the runner first moves back until VoiceOver stays where it is, by the same rules that end a walk. These moves are not printed.
+
+The last move back becomes step 1. That is why step 1 has `"moved":false` or `"moved":null`, and why its `seconds` is that of a move that stayed: 2.29 in the walk of Settings. When VoiceOver has not stayed after 200 moves back, the walk ends with an error.
+
+Then the walk goes forward. Before every move, the runner checks that nobody asked it to stop and that your app is still in front. It moves VoiceOver one element, takes a screenshot, finds VoiceOver's ring in it and writes one line.
+
+## Where VoiceOver is
+
+VoiceOver draws a ring around the element it is on, and the ring looks the same on every screen, to the pixel. So after every move the runner looks in the screenshot for a closed line of the ring's width, with the ring's colours beside it. From that line it works out the frame of the element, in points from the top left of the screen. That frame is the `ring` field.
+
+iOS draws two kinds of ring. At 3 pixels per point:
+
+| Kind | Drawn around | From outside to inside | The element's frame |
+|---|---|---|---|
+| 1 | Elements with a round shape of their own, and most elements of iOS | 3 pixels white, 6 black, 3 white | 3 pixels inside the outermost black pixel |
+| 2 | All other elements | 1 pixel white, 1 grey (`808080`), 5 black, 1 half black | 5 pixels inside the outermost black pixel at the left and the top, 2 at the right and the bottom |
+
+In dark mode, black and white change places. What counts is the setting of the simulator, not of your app: a light app in dark mode gets the dark ring. The runner reads that setting once, at the start.
+
+Shapes that looked like a ring in an earlier picture do not count. When exactly one new shape is left, that is VoiceOver's ring. Mostly one screenshot is enough, so the ring is also found after a scroll. In case of doubt, such as another ring-like shape on the screen, or a line of kind 2 that melts into a black button or border, the ring must also have come around something that was already there: everything inside it is the same as in the picture before. Otherwise `ring` is `null`.
+
+Without `--pictures`, the screenshots stay in memory and are never written to disk. With `--pictures`, one at a time stays in memory until it is written. This is the screenshot of the second step of the walk of Settings:
+
+![Apple's Settings app during a walk. A thick black ring, VoiceOver's, is drawn around the Apple Account row. Along the bottom, the Caption Panel shows what VoiceOver says, cut off at the edge of the screen: Apple Account , Sign in to access you…](../../assets/settings-002.png)
+
+## The Caption Panel
+
+iOS can show what VoiceOver says in a grey panel along the bottom of the screen: the Caption Panel. It marks each word as it is spoken, so the picture changes while VoiceOver stays put. And it covers what is under it.
+
+The panel comes on together with VoiceOver. So the runner compares the first screenshot after VoiceOver is on with the one from before. The panel is the block at the bottom where both edges of the screen turned dark, when it is between 20 and 100 points high and nothing else changed right above it. From then on, the runner leaves that block out when it looks for the ring. The pictures that `--pictures` keeps still show the panel.
+
+When the panel covers the lower side of the ring, `ring` is `null`: the runner cannot see where the element ends. It still judges from the part that shows whether VoiceOver moved, with more care: `true` only when nothing else on the screen changed, and `false` only when VoiceOver said the same words again.
+
+## Did VoiceOver move?
+
+The `moved` field compares this screenshot with the one before.
+
+| `moved` | When |
+|---|---|
+| `true` | The ring is in another place, and what is inside the old and the new place did not change. Content that shifts and takes the ring along is no move |
+| `false` | The ring is in the same place, and the whole screen is the same, except for the status bar and the Caption Panel |
+| `null` | It cannot be told. A ring is missing, or something inside it changed, for instance because VoiceOver scrolled the screen |
+
+In the walk of Settings, VoiceOver scrolled the list to reach Screen Time. That step has `"moved":null`: the ring jumped up to `y` 400 and the rows changed around it. The step after it is `true` again.
+
+Where `moved` is `null`, only the words are left. The same text again then counts as a repeat, marked with a `repeat` field, and a move without speech counts as silent. `--max-repeats` and `--max-silent` count only these moves. So they can end a walk only where the screen could not show whether VoiceOver moved.
+
+## Stay lines
+
+When VoiceOver is still in the same place after a move forward, the runner writes a `stay` line instead of a `step`. VoiceOver sometimes loses a move, so the runner waits half a second and tries again.
+
+At the last element, VoiceOver stays and reads it again. So two `stay` lines in a row with the same words end the walk.
+
+Two elements with the same frame look like one element read twice. The second one comes as a `stay` line, in other words. A `stay` in other words starts the count again, so the walk goes on.
+
+## How a walk ends
+
+| `reason` | What happened |
+|---|---|
+| `stayed` | VoiceOver stayed twice in a row, with the same words: it is at the last element |
+| `repeat` | The same text came `--max-repeats` times more, where the screen could not show a move |
+| `silent` | `--max-silent` moves in a row gave no speech, where the screen could not show a move |
+| `limit` | `--max-moves` moves forward were made. Every move counts, also one that stayed |
+| `error` | The walk broke off. The `message` field says why |
+
+The walk of Settings ended with `limit`: it was run with `--max-moves 12`.
+
+## One run per simulator
+
+Only one run at a time may use a simulator. So `run.sh` first takes a lock on a file of its own for each simulator, with the UDID in capitals:
+
+```sh
+"$(getconf DARWIN_USER_CACHE_DIR)/talkover-$UDID.lock"
+```
+
+It is a `flock(2)` lock, taken with `lockf -s -t 5` on descriptor 9. A second run on the same simulator waits up to 5 seconds, then is refused. xcodebuild inherits the descriptor, so the lock holds until `run.sh` and xcodebuild are both gone. That covers a `kill -9` of `run.sh` while VoiceOver is still being turned off. Runs on two simulators at the same time work.
+
+Another tool can take the same lock, to keep TalkOver off the simulator while it works, or to wait until a run is done:
+
+```sh
+lockf -k -t 0 "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$UDID.lock" my-command
+```
+
+Keep `-k`. Without it, `lockf` removes the file afterwards, and a later run then locks a new file while another process still holds the old one. `-t 0` gives up at once, with exit code 75, when the lock is taken. Leave it out to wait.
+
+## VoiceOver off, on every way out
+
+VoiceOver is off after every command, also when it was on before.
+
+- **A normal end.** For a walk, an audit and a tree dump, the runner turns VoiceOver off before it writes the `end` line. So when you read that line, VoiceOver is off. If it does not go off, the `end` line says `error`.
+- **A stop.** SIGINT (Ctrl-C), SIGTERM or SIGHUP, a reader of stdout that went away, such as `| head -1`, or the end of the process that started `run.sh`. Then `run.sh` creates the stop file. The runner sees it before its next move, turns VoiceOver off and writes an `end` line with `error`. A walk can take up to 20 seconds more for that.
+- **`run.sh` is killed.** The runner sees that the process in `TALKOVER_PID` is gone, and stops in the same way.
+- **The runner crashes, or xcodebuild is killed.** There is no `end` line. `run.sh` sees that VoiceOver is still on and starts `testTurnOff`, which does only that. If VoiceOver is still on after it, `run.sh` says so on stderr and exits with 1.
+- **The runner hangs.** If xcodebuild has not ended 60 seconds after a stop, `run.sh` kills it and starts `testTurnOff`.
+- **A signal during the checks or the build** ends `run.sh` at once. TalkOver has not turned VoiceOver on yet.
+
+One way out is not covered: a `kill -9` of `run.sh` together with the end of the runner or xcodebuild. Then VoiceOver stays on. The next walk turns it off and on again before it starts.
+
+Because a run stops when the process that started `run.sh` ends, `run.sh … &` in a script that does not wait for it gives no complete walk.
+
+## The other commands
+
+- **`audit`** runs `XCUIApplication.performAccessibilityAudit`, one call for each kind, so that a kind that fails costs only itself. VoiceOver goes off first, because its ring would be in the pictures that Apple looks at. During `dynamicType` and `textClipped`, your app is shown with other text sizes for a moment.
+- **`tree`** takes one `XCUIApplication.snapshot()` of your app and writes the whole tree as one line.
+- **`turn`** sets `XCUIDevice.shared.orientation`, as a person turns the phone. It needs no app.
+
+Their lines are on the [JSON output](/talkover/json-output/) page.
+
+## Checks without a simulator
+
+`ios/test-run.sh` checks the runner in about 30 seconds, without a simulator: how the ring and the end of a walk are found, on drawn pictures; the form of the lines; and `run.sh`, with fakes of Xcode's commands.
