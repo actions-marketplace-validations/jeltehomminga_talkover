@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 // Checks Ring.swift and Standstill.swift on the Mac; test-run.sh builds and starts this.
 import CoreGraphics
 import Foundation

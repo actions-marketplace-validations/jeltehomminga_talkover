@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 /// Decides when a walk is at its end.
 struct Standstill {
   /// What VoiceOver said last, also when it stayed. `nil` is silence.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// Not tests, but the five things `run.sh` can start. xcodebuild can only start test methods.

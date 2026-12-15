@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
 # Checks the runner without a simulator, in about 30 seconds: tests/main.swift, and run.sh as a copy next
 # to a dummy project, with fakes of xcodebuild, xcrun, getconf and mktemp first on PATH. The fake
 # xcodebuild plays the Swift runner as README.md describes it.

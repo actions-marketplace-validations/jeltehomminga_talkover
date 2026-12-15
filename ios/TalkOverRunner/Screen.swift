@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
 import XCTest
 
 /// Sees in screenshots where VoiceOver is. With a folder for pictures it also keeps them there as PNG files.

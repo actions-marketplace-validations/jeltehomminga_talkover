@@ -1,0 +1,7 @@
+TalkOver
+Copyright 2026 The TalkOver contributors
+
+TalkOver drives VoiceOver in the iOS Simulator through XCUIVoiceOverService
+(XCUIDevice.shared.voiceOverService), part of Apple's XCTest framework in Xcode.
+TalkOver does not include Apple code: Xcode and XCTest come from Apple and are
+installed separately.
