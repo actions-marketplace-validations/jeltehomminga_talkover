@@ -5,15 +5,18 @@ description: Every line TalkOver prints, every field with its type and meaning, 
 
 TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else goes to stdout, so you can pipe it straight into `jq` or your own reader. Messages for people, and the path of xcodebuild's log, go to stderr.
 
-- Every line has a `type`. The keys come in the same order every time: the order of the tables below.
+- Every line has a `type`, and right after it a `schemaVersion`. The keys come in the same order every time: `type`, `schemaVersion`, then the order of the tables below, which leave `schemaVersion` out.
+- `schemaVersion` is the number `1`. It goes up when a field is renamed or removed, or changes its type or meaning. A new field can come without it, so skip the keys you do not know.
 - Frames and seconds are numbers with at most two decimals. A frame is in points, from the top left of the screen: `{"x":16,"y":168,"width":370,"height":90.33}`.
 - The lines arrive one by one while the command runs, and each one arrives whole.
-- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1.
+- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` is the one exception: it starts no runner, and writes no `start` line.
+
+The lines of a walk are also described as a JSON Schema (draft 2020-12), in `schema/walk.schema.json` in the repo. `npm run check:schema` in `docs/` checks the recorded walk of Settings against it.
 
 ## start
 
 ```json
-{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
 ```
 
 | Field | Type | Meaning |
@@ -29,12 +32,12 @@ TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else go
 Some lines of a walk of Apple's Settings app, run with `--max-moves 12 --pictures <folder>`. Steps 3 to 11 are left out here:
 
 ```json
-{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
-{"type":"step","index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.29,"picture":"001.png"}
-{"type":"step","index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51,"picture":"002.png"}
-{"type":"step","index":12,"utterance":"Screen Time Button","possiblyTruncated":false,"moved":null,"ring":{"x":16,"y":400,"width":370,"height":52},"seconds":0.51,"picture":"012.png"}
-{"type":"step","index":13,"utterance":"Passcode Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":487,"width":370,"height":52},"seconds":0.51,"picture":"013.png"}
-{"type":"end","reason":"limit","steps":13}
+{"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.28,"picture":"001.png"}
+{"type":"step","schemaVersion":1,"index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51,"picture":"002.png"}
+{"type":"step","schemaVersion":1,"index":12,"utterance":"Screen Time Button","possiblyTruncated":false,"moved":null,"ring":{"x":16,"y":400,"width":370,"height":52},"seconds":0.51,"picture":"012.png"}
+{"type":"step","schemaVersion":1,"index":13,"utterance":"Passcode Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":487,"width":370,"height":52},"seconds":0.51,"picture":"013.png"}
+{"type":"end","schemaVersion":1,"reason":"limit","steps":13}
 ```
 
 ### step
@@ -118,7 +121,7 @@ The audit breaks off with `"error"` when no kind could run, and also when it was
 
 ## A tree dump
 
-One `tree` line, `{"type":"tree","root":{…}}`, holds the whole tree. `root` is the application, and every element in it has these fields:
+One `tree` line, `{"type":"tree","schemaVersion":1,"root":{…}}`, holds the whole tree. `root` is the application, and every element in it has these fields:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -156,6 +159,51 @@ The `start` line has no `bundleId`. Then comes the `end` line:
 | `was` | string | The orientation before: `"portrait"`, `"landscape"` (either side) or `"other"`. A simulator that was never turned says `"other"` |
 
 For an orientation it does not know, the runner writes `"error"` with a `message`, and no `orientation` or `was`. `run.sh` refuses such a value before it starts the runner.
+
+## doctor
+
+`bin/talkover doctor [--udid <udid>]`, the same as `ios/run.sh doctor`, checks whether this Mac can walk, in a second or two. It changes nothing, starts no runner and does not hold the lock. It writes one `check` line per check, then an `end` line:
+
+```json
+{"type":"check","schemaVersion":1,"name":"xcode","ok":true,"detail":"Xcode 27.2"}
+{"type":"check","schemaVersion":1,"name":"simulator","ok":false,"detail":"Simulator 00000000-0000-0000-0000-000000000000 is not booted or does not exist. simctl says: Invalid device: 00000000-0000-0000-0000-000000000000","fix":"Boot a simulator with iOS 27.2 (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them."}
+{"type":"end","schemaVersion":1,"ok":false,"checks":10,"failed":["simulator"]}
+```
+
+### check
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `"check"` |
+| `name` | string | Which check, see below |
+| `ok` | boolean | `false` when this keeps TalkOver from running |
+| `detail` | string | What it found |
+| `fix` | string | Only when `ok` is `false`: what to do, in plain words |
+
+The checks, in this order:
+
+| `name` | Checks |
+|---|---|
+| `macos` | That this is macOS, and which version |
+| `zsh`, `jq`, `lockf`, `perl` | That `run.sh` finds them. They come with macOS, `jq` since macOS 15 |
+| `xcode` | That the selected Xcode is 27.2 |
+| `runtime` | That the iOS 27.2 simulator runtime is installed |
+| `simulator` | With `--udid`: that this simulator is booted and has iOS 27.2. Without it: which booted simulators have iOS 27.2, and fails when none has |
+| `lock` | That no run holds the lock of the simulator. Only with a simulator: the one of `--udid`, or the only booted one with iOS 27.2 |
+| `voiceover` | Whether VoiceOver is on in that simulator. Information only: every run turns it off first |
+| `runner` | Whether the runner is built for these sources, or the next run builds it first. Information only |
+| `sound` | Whether the Mac's sound is muted. Information only: a muted Mac still gives every text, and VoiceOver is only not heard |
+
+### end of doctor
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `"end"` |
+| `ok` | boolean | `true` when every check passed |
+| `checks` | number | The number of `check` lines |
+| `failed` | array | The names of the checks that failed, `[]` when none did |
+
+Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed with its fix, and a line with the count.
 
 ## Exit codes
 

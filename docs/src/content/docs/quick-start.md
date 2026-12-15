@@ -19,25 +19,32 @@ The first line takes the first booted simulator. The second opens Settings on it
 
 The first run builds TalkOver's runner, which takes 5 to 8 seconds. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
 
+With the Mac's sound muted you hear nothing, and the walk gives the same text: a walk of Settings with the sound muted gave the same 13 texts, word for word.
+
+## When something does not work
+
+Run `bin/talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode 27.2, the iOS 27.2 runtime, the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
+
 ## What you get
 
-Every line on stdout is one JSON object. Messages, such as the path of the build log, go to stderr. A walk of Settings on 15 December 2026 began like this. It was run with `--pictures`, so its lines also had a `picture` field; that is left out here, because the command above writes no pictures:
+Every line on stdout is one JSON object. Messages, such as the path of the build log, go to stderr. A walk of Settings on 16 December 2026 began like this. It was run with `--pictures`, so its lines also had a `picture` field; that is left out here, because the command above writes no pictures:
 
 ```json
-{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
-{"type":"step","index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.29}
-{"type":"step","index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51}
-{"type":"step","index":3,"utterance":"General Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":293.33,"width":370,"height":52},"seconds":0.52}
+{"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.28}
+{"type":"step","schemaVersion":1,"index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51}
+{"type":"step","schemaVersion":1,"index":3,"utterance":"General Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":293.33,"width":370,"height":52},"seconds":0.51}
 ```
 
 and ended with:
 
 ```json
-{"type":"end","reason":"limit","steps":13}
+{"type":"end","schemaVersion":1,"reason":"limit","steps":13}
 ```
 
 ## How to read it
 
+- **`schemaVersion`** is on every line, right after `type`. It says which shape the line has, and goes up only when a field is renamed, removed or changes its meaning.
 - **`start`** says which runner, Xcode and iOS made the walk, and which app. Keep it with the lines: it is how you know later what was tested.
 - **`step`** is one place where VoiceOver stopped. `utterance` is what it said, unchanged. `null` means it said nothing there.
 - **`possiblyTruncated`** is `true` when the text is exactly 64 characters long, counted in UTF-16 units. VoiceOver sometimes cuts a text there, as in step 2.

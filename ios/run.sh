@@ -131,11 +131,11 @@ doctor() {
 
   cd "${0:A:h}" || exit 1
   found="Built, and newer than its sources."
-  needs_build && found="Not built for these sources: the next run builds it first, which takes about a minute."
+  needs_build && found="Not built for these sources: the next run builds it first, which takes 5 to 10 seconds."
   report runner 0 "$found"
   found=$(osascript -e 'output muted of (get volume settings)' 2> /dev/null)
   case $found in
-    true) found="Muted. A walk still gives its text; you only do not hear VoiceOver." ;;
+    true) found="Muted. A walk still gives all of its text; only you do not hear VoiceOver." ;;
     false) found="Not muted: VoiceOver speaks out loud on this Mac during a walk." ;;
     *) found="Unknown: osascript cannot read the volume settings, for instance without a sound output." ;;
   esac
