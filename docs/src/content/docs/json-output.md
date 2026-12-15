@@ -190,7 +190,7 @@ The checks, in this order:
 | `runtime` | That the iOS 27.2 simulator runtime is installed |
 | `simulator` | With `--udid`: that this simulator is booted and has iOS 27.2. Without it: which booted simulators have iOS 27.2, and fails when none has |
 | `lock` | That no run holds the lock of the simulator. Only with a simulator: the one of `--udid`, or the only booted one with iOS 27.2 |
-| `voiceover` | Whether VoiceOver is on in that simulator. Information only: every run turns it off first |
+| `voiceover` | Whether VoiceOver is on in that simulator. Information only: a walk and an audit turn it off first |
 | `runner` | Whether the runner is built for these sources, or the next run builds it first. Information only |
 | `sound` | Whether the Mac's sound is muted. Information only: a muted Mac still gives every text, and VoiceOver is only not heard |
 

@@ -125,7 +125,7 @@ doctor() {
     report lock $? "Free." "Taken: a run is up on $udid, or is still turning VoiceOver off." \
       "Wait until that run ends. If none is up, lsof $line shows what holds the lock."
     found="Off."
-    voiceover_on && found="On: a run is up, or one ended without turning it off. Every run turns it off first."
+    voiceover_on && found="On: a run is up, or one ended without turning it off. A walk and an audit turn it off first."
     report voiceover 0 "$found"
   fi
 
