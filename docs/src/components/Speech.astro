@@ -9,18 +9,22 @@ interface Line {
 interface Props {
   lines: Line[];
   id: string;
+  // A URL with the base in it, such as one from `import walk from '../assets/walk.m4a?url'`.
   audio?: string;
 }
 const { lines, id, audio } = Astro.props;
-const steps = lines.filter((line) => line.type === 'step');
+// A stay line with new words is a second element with the same frame.
+const stops = lines.filter(
+  (line, i) => line.type === 'step' || (line.type === 'stay' && line.utterance !== lines[i - 1]?.utterance),
+);
 ---
 
 <ol id={id}>
   {
-    steps.map((step) => (
+    stops.map((stop) => (
       <li>
-        {step.utterance == null ? '(no speech)' : <q>{step.utterance}</q>}
-        {step.possiblyTruncated && ' (may be cut off at 64 characters)'}
+        {stop.utterance ? <q>{stop.utterance}</q> : '(no speech)'}
+        {stop.possiblyTruncated && ' (may be cut off at 64 characters)'}
       </li>
     ))
   }

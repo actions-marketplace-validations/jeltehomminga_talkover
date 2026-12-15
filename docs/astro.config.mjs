@@ -4,7 +4,8 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
-  // The repo name "talkover" under the GitHub account is assumed: change both when it differs.
+  // The repo name "talkover" is assumed. When it differs, change site and base here, base in
+  // scripts/check-a11y.mjs, and the /talkover/ links in src/content/docs.
   site: 'https://jeltehomminga.github.io',
   base: '/talkover',
   integrations: [

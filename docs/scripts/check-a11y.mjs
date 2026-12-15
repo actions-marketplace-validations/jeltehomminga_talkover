@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The TalkOver contributors
 // SPDX-License-Identifier: Apache-2.0
-// Serves the built site from dist/, runs axe in Chrome on every page, and exits 1 on any violation.
 import { createServer } from 'node:http';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { constants } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -34,13 +32,6 @@ async function stop() {
   await browser?.close().catch(() => {});
   server?.closeAllConnections();
   server?.close();
-}
-
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(signal, async () => {
-    await stop();
-    process.exit(128 + constants.signals[signal]);
-  });
 }
 
 async function send(response, file, status = 200) {
@@ -82,11 +73,14 @@ async function main() {
   let total = 0;
   for (const page of pages) {
     const tab = await context.newPage();
-    const response = await tab.goto(origin + base + page);
-    const loaded = response && (response.ok() || page === '404.html');
-    const { violations } = loaded
-      ? await new AxeBuilder({ page: tab }).withTags(tags).analyze()
-      : { violations: [{ id: 'not-loaded', impact: 'critical', help: `HTTP ${response?.status()}`, nodes: [] }] };
+    const failed = [];
+    tab.on('response', (r) => r.status() >= 400 && failed.push(`HTTP ${r.status()} ${r.url()}`));
+    tab.on('requestfailed', (r) => failed.push(`${r.failure()?.errorText} ${r.url()}`));
+    await tab.goto(origin + base + page);
+    const { violations } = await new AxeBuilder({ page: tab }).withTags(tags).analyze();
+    if (failed.length) {
+      violations.push({ id: 'request-failed', impact: 'critical', help: 'A file of the page did not load', nodes: failed.map((url) => ({ target: [url] })) });
+    }
     await tab.close();
     total += violations.length;
     console.log(`${base}${page}  ${violations.length} violations`);
@@ -107,4 +101,4 @@ try {
 } finally {
   await stop();
 }
-process.exit(code);
+process.exitCode = code;
