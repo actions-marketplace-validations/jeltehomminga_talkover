@@ -1,6 +1,6 @@
 # TalkOver
 
-TalkOver walks an iOS app in the Simulator with real VoiceOver and writes down what VoiceOver says at every stop, as JSON lines.
+TalkOver walks an iOS app in the Simulator with real VoiceOver and writes down what VoiceOver says at every stop, as JSON lines. It is for iOS developers and testers who want to know what VoiceOver says in their app, and in which order, without walking it by hand, and for the scripts, CI jobs and AI agents that check it for them. It reports and does not judge.
 
 ## What VoiceOver said
 
@@ -33,6 +33,23 @@ The second line takes the first booted simulator and opens Settings on it: TalkO
 
 When something does not work, run `bin/talkover doctor --udid "$UDID"` first. It checks this Mac, Xcode, the simulator and the tools in a second or two, says what to fix, and changes nothing.
 
+## Use it with an AI agent
+
+An agent with a shell can run TalkOver and read the lines. Three things help it:
+
+- **The Agent Skill**, [`skills/talkover/SKILL.md`](skills/talkover/SKILL.md): when TalkOver fits, `doctor` first, the walk, how to read the lines, and the cautions. In Claude Code, add this repo as a plugin marketplace and install the plugin:
+
+  ```
+  /plugin marketplace add jeltehomminga/talkover
+  /plugin install talkover@talkover
+  ```
+
+  Other agents that read Agent Skills can use the folder `skills/talkover/`.
+- **The JSON Schema** of a walk's lines, [`schema/walk.schema.json`](schema/walk.schema.json), and `schemaVersion` on every line.
+- **`bin/talkover --help`**: every command, three examples and the exit codes.
+
+The [AI agent recipe](https://jeltehomminga.github.io/talkover/recipes/ai-agent/) has instructions to paste into an agent's instructions file.
+
 ## Limits
 
 - **Simulator only.** No walks on a device.
@@ -55,7 +72,7 @@ ios/run.sh turn  --udid <udid> --orientation portrait|landscape
 ios/run.sh doctor [--udid <udid>]
 ```
 
-`bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
+`bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints them with three examples and the exit codes. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
 
 A walk moves on as soon as it has VoiceOver's text, often while VoiceOver is still speaking. To hear each stop to its end, give `--pause 2`, and the walk waits 2 seconds after each stop (any number from 0 to 10; 0 by default). The text is the same with or without it. A long text can still be cut off by the next move, as stop 2 in the recording above.
 
@@ -80,6 +97,7 @@ The full documentation is on [the TalkOver site](https://jeltehomminga.github.io
 - [JSON output](https://jeltehomminga.github.io/talkover/json-output/): every line and field
 - Recipes: [React Native](https://jeltehomminga.github.io/talkover/recipes/react-native/), [SwiftUI](https://jeltehomminga.github.io/talkover/recipes/swiftui/), [UIKit](https://jeltehomminga.github.io/talkover/recipes/uikit/), [an AI agent](https://jeltehomminga.github.io/talkover/recipes/ai-agent/)
 - [EN 301 549](https://jeltehomminga.github.io/talkover/en-301-549/): what a transcript is evidence for
+- [Related tools](https://jeltehomminga.github.io/talkover/related-tools/): VOFocus, aloud and Guidepup next to TalkOver
 - [Limits](https://jeltehomminga.github.io/talkover/limits/)
 - [FAQ](https://jeltehomminga.github.io/talkover/faq/)
 - [Accessibility of the site](https://jeltehomminga.github.io/talkover/accessibility/)
@@ -96,11 +114,14 @@ ios/TalkOverRunner/        its Swift files
 examples/settings/         a walk of Apple's Settings app, as text and as sound
 schema/walk.schema.json    the JSON Schema of a walk's lines
 docs/                      the site
+skills/talkover/SKILL.md   the Agent Skill, for AI agents that run TalkOver
+.claude-plugin/            the Claude Code plugin and marketplace that carry the skill
+AGENTS.md                  for AI agents that change TalkOver
 ```
 
 ## Related tools
 
-Each of these goes its own way with screen readers in tests. Thanks to the people who make them.
+Each of these goes its own way with screen readers in tests. Thanks to the people who make them. How they compare, and what TalkOver does not do: [Related tools](https://jeltehomminga.github.io/talkover/related-tools/).
 
 - [VOFocus](https://github.com/marybm-dev/vofocus) also drives real VoiceOver through Apple's `XCUIVoiceOverService`, on a Simulator or a device. It checks focus order, focus that the app moves, announcements and the rotor, from a CLI or an MCP server.
 - [aloud](https://github.com/IRS-Public/aloud) collects accessibility evidence for Android, iOS and, as an experiment, the web: screen reader transcripts, checks, screenshots, reports and a draft OpenACR. Its Android transcripts come from real TalkBack; on iOS they are computed, with real VoiceOver as an option.

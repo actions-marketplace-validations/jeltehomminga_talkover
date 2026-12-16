@@ -22,6 +22,19 @@ usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-si
        $0 turn --udid <udid> --orientation portrait|landscape
        $0 doctor [--udid <udid>]
 The kinds, all by default: ${(j:, :)kinds}."
+help="$usage
+
+Examples, with the UDID of a booted simulator with iOS $version in \$UDID (xcrun simctl list devices booted):
+  $0 doctor --udid \"\$UDID\"
+  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
+  $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
+
+The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
+Exit codes:
+  0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
+  1      it could not run, ended with an error or was stopped; doctor: a check failed. stderr says why
+  128+n  signal n came during the checks or the build, before the runner started; 130 for Ctrl-C"
+usage+=$'\n'"$0 --help gives examples and the exit codes."
 
 # In a subshell: zsh ends a script when a write to a closed stderr fails, and we still have to turn VoiceOver off.
 say() (print -r -- "$1" >&2)
@@ -179,6 +192,10 @@ case $command in
   doctor)
     allowed=(--udid)
     required=()
+    ;;
+  help | --help | -h)
+    print -r -- "$help"
+    exit 0
     ;;
   *) fail "$usage" ;;
 esac

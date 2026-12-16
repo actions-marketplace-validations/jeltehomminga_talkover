@@ -18,9 +18,17 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - `walk --pause <seconds>`: waits that long after each `step` and `stay` line, so that VoiceOver can finish speaking before the next move. From 0 to 10; 0, the default, walks as before. A stop still ends the walk at once, and a line's `seconds` leaves the pause out.
 - A recording of the walk of Settings, `examples/settings/settings-walk.m4a`, 32 seconds with the silences between stops shortened, linked from the README and played on the site's home page after the text.
 - CI on GitHub: every push to `main` and every pull request builds the runner with Xcode 27.2 and runs `ios/test-run.sh` on `xcode-27`, and builds and checks the docs on `ubuntu-latest`; a walk of Settings with VoiceOver runs by hand and keeps its lines, pictures and logs.
+- An Agent Skill, `skills/talkover/SKILL.md`, which tells an AI agent when TalkOver fits, how to walk and how to read the lines, and the Claude Code plugin and marketplace files in `.claude-plugin/` that carry it: `/plugin marketplace add jeltehomminga/talkover`, then `/plugin install talkover@talkover`.
+- `AGENTS.md`, for AI agents that change TalkOver, and a `CLAUDE.md` that points to it.
+- `--help`, `help` and `-h`: the usage, three examples and the exit codes, on stdout, with exit 0. A refusal names `--help` under the usage.
+- `llms.txt`, `llms-full.txt` and `llms-small.txt` on the site, from `starlight-llms-txt`, and `context7.json`, which tells Context7 which docs to read.
+- A page on the site, Related tools: VOFocus, aloud and Guidepup next to TalkOver, and what TalkOver does not do.
+- In the README, who TalkOver is for, and how to use it with an AI agent.
 
 ### Changed
 
+- ROADMAP.md: what is done, `talkover diff` next, and later Android with real TalkBack, an MCP server, the rotor, real devices and web pages in Mobile Safari.
+- The AI agent recipe points to the skill, and its example lines have `schemaVersion`, as the real lines do.
 - The walk of Settings in `examples/settings/` and on the site was walked again, first with `schemaVersion`, then with `--pause 7` for the recording: the same 13 texts each time.
 
 ## [0.6.0] - 2026-12-15
