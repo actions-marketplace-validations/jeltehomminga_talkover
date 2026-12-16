@@ -1,0 +1,24 @@
+---
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default {...Astro.props} />
+
+<p class="made-by">
+  Made by <a href="https://stellar-web.dev">Jelte Homminga</a>, a frontend and React Native engineer who works on accessibility.
+  <a href="https://www.linkedin.com/in/jeltehomminga">Jelte on LinkedIn</a>
+</p>
+
+<style>
+  .made-by {
+    margin-top: 2rem;
+    text-align: center;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+  .made-by a {
+    color: var(--sl-color-text-accent);
+  }
+</style>

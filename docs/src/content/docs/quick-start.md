@@ -3,7 +3,7 @@ title: Quick start
 description: Walk Apple's Settings app with VoiceOver in three lines, and read what it said.
 ---
 
-You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. Nothing else: TalkOver uses only what comes with macOS and Xcode.
+You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. Nothing else: TalkOver uses only what comes with macOS and Xcode. The tools it needs, `zsh`, `jq`, `lockf` and `perl`, come with macOS.
 
 ## Install
 
@@ -26,6 +26,10 @@ bash install.sh
 
 `bash install.sh --version v0.7.0` installs another version. A clone of TalkOver runs as it is: use `bin/talkover` where this page says `talkover`.
 
+```sh
+git clone https://github.com/jeltehomminga/talkover
+```
+
 ## Three lines
 
 ```sh
@@ -34,7 +38,7 @@ xcrun simctl launch "$UDID" com.apple.Preferences
 talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12
 ```
 
-The first line takes the first booted simulator. The second opens Settings on it. The third walks Settings with VoiceOver: twelve moves forward, from the first element.
+The first line takes the first booted simulator. With more than one booted simulator, set `UDID` to the one with iOS 27.2 or later. The second opens Settings on it. The third walks Settings with VoiceOver: twelve moves forward, from the first element. The walk takes about a minute; [how long a walk takes](/talkover/faq/#how-long-does-a-walk-take) says where the time goes.
 
 The first run builds TalkOver's runner, which takes 5 to 8 seconds: in a clone in `ios/build`, in an install in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each installed version. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
 
@@ -96,3 +100,25 @@ talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 \
 ```
 
 To walk your own app, start it in the simulator on the screen you want to hear, and give its bundle id: see the recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/).
+
+## Commands
+
+```sh
+ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
+ios/run.sh audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
+ios/run.sh tree  --udid <udid> --bundle-id <id>
+ios/run.sh turn  --udid <udid> --orientation portrait|landscape
+ios/run.sh doctor [--udid <udid>]
+bin/talkover diff [--ring] <before.jsonl> <after.jsonl>
+```
+
+`bin/talkover`, which is `talkover` in an install, takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints them with three examples and the exit codes.
+
+- **`walk`** gives what VoiceOver says at each stop.
+- **`audit`** runs Apple's accessibility audit.
+- **`tree`** dumps the accessibility tree as XCUITest sees it.
+- **`turn`** turns the simulator.
+- **`doctor`** checks whether this Mac can run them, and changes nothing.
+- **`diff`** compares the stops of two walks, and needs no simulator.
+
+The lines of each command are on [JSON output](/talkover/json-output/), with the [exit codes](/talkover/json-output/#exit-codes).
