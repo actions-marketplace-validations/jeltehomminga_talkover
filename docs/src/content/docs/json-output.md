@@ -9,7 +9,7 @@ TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else go
 - `schemaVersion` is the number `1`. It goes up when a field is renamed or removed, or changes its type or meaning. A new field can come without it, so skip the keys you do not know.
 - Frames and seconds are numbers with at most two decimals. A frame is in points, from the top left of the screen: `{"x":16,"y":168,"width":370,"height":90.33}`.
 - The lines arrive one by one while the command runs, and each one arrives whole.
-- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` is the one exception: it starts no runner, and writes no `start` line.
+- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` and `diff` are the exceptions: they start no runner, and write no `start` line. `diff` ends with a `same` or `different` line.
 
 The lines of a walk are also described as a JSON Schema (draft 2020-12), in `schema/walk.schema.json` in the repo. `npm run check:schema` in `docs/` checks the recorded walk of Settings against it. The schema allows keys it does not list, so a line with a new field still fits it; `check:schema` holds TalkOver's own lines to the listed fields.
 
@@ -205,6 +205,55 @@ The checks, in this order:
 
 Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed with its fix, and a line with the count.
 
+## A diff
+
+`bin/talkover diff [--ring] <before.jsonl> <after.jsonl>` compares the stops of two walks, the `step` and `stay` lines. It needs no simulator and no Xcode, only zsh and jq, so it runs on any machine.
+
+- For each stop it compares `utterance`, `possiblyTruncated` and `moved`. `seconds`, `picture` and `ring` change from walk to walk, and are left out. With `--ring` it compares the ring too, and a ring at most 2 points off in `x`, `y`, `width` and `height` counts as the same.
+- It lines the stops up by their texts (the longest common subsequence), so one stop more or less shows as one `added` or `removed` line, and the stops after it stay the same. Stops with other texts between the same two stops of both walks pair up as `changed`, in order; the rest are `added` or `removed`.
+- It does not compare the `start` and `end` lines. A file holds a walk when it has a `step` or `stay` line, and only lines of a walk.
+
+It prints one line for each stop that differs, in the order of the walks, then a `same` or `different` line. The walk of Settings against a copy without stop 5:
+
+```json
+{"type":"removed","schemaVersion":1,"before":{"line":6,"type":"step","index":5,"utterance":"Action Button Button","possiblyTruncated":false,"moved":true}}
+{"type":"different","schemaVersion":1,"added":0,"removed":1,"changed":0,"unchanged":12}
+```
+
+`schema/diff.schema.json` describes these lines, as `walk.schema.json` does for a walk, and `npm run check:schema` checks the lines in `tests/diff/`, which `ios/test-run.sh` expects of `diff`.
+
+### added, removed and changed
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `"added"`: only the second walk has this stop. `"removed"`: only the first has it. `"changed"`: both have it, with another `utterance`, `possiblyTruncated` or `moved`, or with `--ring` a ring more than 2 points off |
+| `before` | object | The stop in the first walk. Not on `added` |
+| `after` | object | The stop in the second walk. Not on `removed` |
+
+A stop has the fields that are compared, with the names and meanings of a [step](#step):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `line` | number | The number of the line in its file, from 1 |
+| `type` | string | `"step"` or `"stay"` |
+| `index` | number | Only on a `step` |
+| `utterance` | string or null | What VoiceOver said. `null` when it said nothing |
+| `possiblyTruncated` | boolean | Only when `utterance` is a string |
+| `moved` | boolean or null | As in the walk |
+| `ring` | object or null | Only with `--ring` |
+
+### same and different
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `"same"` when no stop differs, `"different"` when one does |
+| `added` | number | The number of `added` lines |
+| `removed` | number | The number of `removed` lines |
+| `changed` | number | The number of `changed` lines |
+| `unchanged` | number | The number of stops that are the same in both walks |
+
+Exit 0 when the walks are the same, 1 when they differ, and 2 when a file cannot be read or holds no walk, or for a wrong option; stderr then says why, and stdout is empty. `talkover diff --help` prints the usage, an example and these codes. The [CI recipe](/talkover/recipes/ci/) shows how a job uses them.
+
 ## Exit codes
 
 | Code | When |
@@ -212,6 +261,8 @@ Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed 
 | `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
 | `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
+
+`diff` has its own: 0 the same, 1 different, 2 a file that cannot be read or holds no walk, or a wrong option. See [A diff](#a-diff).
 
 ## stderr
 

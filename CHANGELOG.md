@@ -24,10 +24,11 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - `llms.txt`, `llms-full.txt` and `llms-small.txt` on the site, from `starlight-llms-txt`, and `context7.json`, which tells Context7 which docs to read.
 - A page on the site, Related tools: VOFocus, aloud and Guidepup next to TalkOver, and what TalkOver does not do.
 - In the README, who TalkOver is for, and how to use it with an AI agent.
+- `talkover diff [--ring] <before.jsonl> <after.jsonl>`: compares the stops of two walks, lined up by their texts, and prints an `added`, `removed` or `changed` line for each stop that differs, then `same` or `different` with the counts. Exit 0 the same, 1 different, 2 a file that cannot be read or holds no walk. Only zsh and jq, in `lib/diff.zsh`, so it runs without a simulator. `schema/diff.schema.json` describes its lines and `check:schema` checks them; `--help` says where it is; a recipe on the site, CI, fails a job when VoiceOver says something else.
 
 ### Changed
 
-- ROADMAP.md: what is done, `talkover diff` next, and later Android with real TalkBack, an MCP server, the rotor, real devices and web pages in Mobile Safari.
+- ROADMAP.md: what is done, what comes next, and later Android with real TalkBack, an MCP server, the rotor, real devices and web pages in Mobile Safari.
 - The AI agent recipe points to the skill, and its example lines have `schemaVersion`, as the real lines do.
 - The walk of Settings in `examples/settings/` and on the site was walked again, first with `schemaVersion`, then with `--pause 7` for the recording: the same 13 texts each time.
 

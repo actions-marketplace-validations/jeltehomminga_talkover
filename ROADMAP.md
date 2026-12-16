@@ -10,12 +10,12 @@ These are under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md):
 - `schemaVersion` on every JSON line, with the form of a walk's lines in `schema/walk.schema.json`.
 - A sound recording of a walk, so that you can hear what VoiceOver said next to the text.
 - An Agent Skill, in a Claude Code plugin, for AI agents that run TalkOver.
+- `talkover diff`: compares two walks and says which stops VoiceOver said differently, with a recipe for CI.
 
 ## Next
 
 - CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
 - A Homebrew formula and an `install.sh`.
-- `talkover diff`: compare two walks, and see what VoiceOver says differently.
 
 ## Later, maybe
 
