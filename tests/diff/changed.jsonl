@@ -1,0 +1,2 @@
+{"type":"changed","schemaVersion":1,"before":{"line":4,"type":"step","index":3,"utterance":"General Button","possiblyTruncated":false,"moved":true},"after":{"line":4,"type":"step","index":3,"utterance":"General settings Button","possiblyTruncated":false,"moved":true}}
+{"type":"different","schemaVersion":1,"added":0,"removed":0,"changed":1,"unchanged":12}

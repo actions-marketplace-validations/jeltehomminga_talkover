@@ -27,6 +27,7 @@ export default defineConfig({
             { slug: 'recipes/swiftui' },
             { slug: 'recipes/uikit' },
             { slug: 'recipes/ai-agent' },
+            { slug: 'recipes/ci' },
           ],
         },
         { slug: 'en-301-549' },

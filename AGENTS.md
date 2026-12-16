@@ -12,10 +12,12 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 ## Layout
 
 ```
-bin/talkover               the command; hands everything to ios/run.sh
+bin/talkover               the command; hands diff to lib/diff.zsh, the rest to ios/run.sh
+lib/diff.zsh               talkover diff: compares two walks, with zsh and jq only, nothing of iOS
 ios/run.sh                 walk, audit, tree, turn, doctor and --help (zsh)
 ios/test-run.sh            the checks, with fakes of xcodebuild, xcrun and the others (bash)
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
+tests/diff/                the lines test-run.sh expects of diff, also checked by check:schema
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
 schema/walk.schema.json    the JSON Schema of a walk's lines
 docs/src/content/docs/     the pages of the site (Astro Starlight)

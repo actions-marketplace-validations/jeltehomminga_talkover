@@ -1,0 +1,2 @@
+{"type":"changed","schemaVersion":1,"before":{"line":5,"type":"step","index":4,"utterance":"Accessibility Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":345.33,"width":370,"height":52}},"after":{"line":5,"type":"step","index":4,"utterance":"Accessibility Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":343.32,"width":370,"height":52}}}
+{"type":"different","schemaVersion":1,"added":0,"removed":0,"changed":1,"unchanged":12}

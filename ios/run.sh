@@ -29,6 +29,7 @@ Examples, with the UDID of a booted simulator with iOS $version in \$UDID (xcrun
   $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
   $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
 
+To compare two walks, without a simulator: ${0:A:h:h}/bin/talkover diff --help
 The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
 Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed

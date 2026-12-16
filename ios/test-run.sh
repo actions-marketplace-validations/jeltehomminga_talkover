@@ -6,6 +6,7 @@
 # xcodebuild plays the Swift runner as docs/src/content/docs/json-output.md describes it.
 set -u
 cd "$(dirname "$0")" || exit 1
+repo=$(cd .. && pwd)
 
 work=$(mktemp -d)
 runner=$work/runner
@@ -17,7 +18,8 @@ C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
 D=DDDDDDDD-0000-0000-0000-00000000000D # not booted
 mkdir -p "$work/bin" "$FAKE" "$runner/TalkOver.xcodeproj/"{xcuserdata,xcshareddata} "$runner/TalkOverRunner"
 cp run.sh "$runner/"
-mkdir -p "$work/checkout/bin" && cp ../bin/talkover "$work/checkout/bin/" && ln -s "$runner" "$work/checkout/ios"
+mkdir -p "$work/checkout/bin" && cp ../bin/talkover "$work/checkout/bin/" && cp -R ../lib "$work/checkout/" &&
+  ln -s "$runner" "$work/checkout/ios"
 ln -s "$work/checkout/bin/talkover" "$work/bin/talkover" # as an installed command
 echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
 echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
@@ -240,8 +242,8 @@ for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
   $asked > "$work/out" 2> "$work/err"
   [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
     $(grep -c -E '^  (0|1|128\+n) ' "$work/out") == 3 ]] && grep -q "^Usage:" "$work/out" &&
-    grep -q -F -- 'doctor --udid "$UDID"' "$work/out"
-  check "${asked##*/}: the usage, three examples and the exit codes on stdout, exit 0"
+    grep -q -F -- 'doctor --udid "$UDID"' "$work/out" && grep -q "/bin/talkover diff --help$" "$work/out"
+  check "${asked##*/}: the usage, three examples, where diff is and the exit codes on stdout, exit 0"
 done
 refused "run.sh --help gives examples and the exit codes"
 [[ ! -s $FAKE/pids ]]
@@ -434,5 +436,37 @@ talkover doctor --udid $D > "$work/out" 2> "$work/err"
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
 check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
 echo 27.2 > "$FAKE/xcode"
+
+echo "# A diff"
+walk=$repo/examples/settings/lines.jsonl
+jq -c 'if .index == 3 then .utterance = "General settings Button" else . end' "$walk" > "$work/changed.jsonl"
+jq -c 'select(.index != 5) | if .index > 5 then .index -= 1 elif .type == "end" then .steps -= 1 else . end' "$walk" \
+  > "$work/without-5.jsonl"
+jq -c 'if .index == 3 then .ring.x += 2 elif .index == 4 then .ring.y -= 2.01 else . end' "$walk" > "$work/ring.jsonl"
+printf '{"type":"start"\n' > "$work/bad.jsonl"
+diffed() { # the exit code and the file in tests/diff with the lines to expect, then the arguments
+  talkover diff "${@:3}" > "$work/out" 2> "$work/err"
+  [[ $? == "$1" && ! -s $work/err ]] && cmp -s "$work/out" "$repo/tests/diff/$2"
+}
+diffed 0 same.jsonl "$walk" "$walk"
+check "diff of a walk with itself, through a symlink to bin/talkover: same, exit 0"
+diffed 1 changed.jsonl "$walk" "$work/changed.jsonl"
+check "diff, one text changed: one changed line, exit 1"
+diffed 1 removed.jsonl "$walk" "$work/without-5.jsonl"
+check "diff, stop 5 gone: one removed line, the 12 others the same, exit 1"
+diffed 1 added.jsonl "$work/without-5.jsonl" "$walk"
+check "diff, stop 5 back: one added line, exit 1"
+diffed 0 same.jsonl "$walk" "$work/ring.jsonl" && diffed 1 ring.jsonl --ring "$walk" "$work/ring.jsonl"
+check "diff, rings 2 and 2.01 points off: the same; with --ring, only the second changed"
+for file in "$work/bad.jsonl" /dev/null "$work/missing.jsonl"; do
+  talkover diff "$walk" "$file" > "$work/out" 2> "$work/err"
+  [[ $? == 2 && ! -s $work/out ]] && said "$file"
+  check "diff with ${file##*/}: exit 2, nothing on stdout, stderr names the file"
+done
+talkover diff --rings "$walk" "$walk" > "$work/out" 2> "$work/err"
+[[ $? == 2 && ! -s $work/out ]] && said "Unknown option: --rings"
+check "diff with a wrong option: exit 2"
+talkover diff --help > "$work/out" 2> "$work/err" && [[ ! -s $work/err && $(grep -c -E '^  [012]  ' "$work/out") == 3 ]]
+check "diff --help: the usage, an example and the exit codes on stdout, exit 0"
 
 exit $failed

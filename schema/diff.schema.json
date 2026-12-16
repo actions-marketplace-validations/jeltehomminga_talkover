@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A line of talkover diff",
+  "description": "One line on stdout of `talkover diff` (lib/diff.zsh): an added, removed or changed line for each stop that differs, in the order of the walks, then one same or different line. Each is a JSON object with its keys in a fixed order, the order of `properties` below. A new field can come without a new schemaVersion, so this schema allows keys it does not list, and a reader should skip keys it does not know.",
+  "oneOf": [
+    { "$ref": "#/$defs/added" },
+    { "$ref": "#/$defs/removed" },
+    { "$ref": "#/$defs/changed" },
+    { "$ref": "#/$defs/same" },
+    { "$ref": "#/$defs/different" }
+  ],
+  "$defs": {
+    "added": {
+      "description": "A stop that only the second walk has.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "added" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "after": { "$ref": "#/$defs/stop" }
+      },
+      "required": ["type", "schemaVersion", "after"]
+    },
+    "removed": {
+      "description": "A stop that only the first walk has.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "removed" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "before": { "$ref": "#/$defs/stop" }
+      },
+      "required": ["type", "schemaVersion", "before"]
+    },
+    "changed": {
+      "description": "A stop in both walks with another utterance, possiblyTruncated or moved, or with --ring a ring more than 2 points off. Stops with another text are changed when they sit between the same two stops of both walks; the rest are added or removed.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "changed" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "before": { "$ref": "#/$defs/stop" },
+        "after": { "$ref": "#/$defs/stop" }
+      },
+      "required": ["type", "schemaVersion", "before", "after"]
+    },
+    "same": {
+      "description": "The last line when no stop differs. Exit 0.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "same" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "added": { "const": 0 },
+        "removed": { "const": 0 },
+        "changed": { "const": 0 },
+        "unchanged": { "$ref": "#/$defs/count" }
+      },
+      "required": ["type", "schemaVersion", "added", "removed", "changed", "unchanged"]
+    },
+    "different": {
+      "description": "The last line when a stop differs: the number of added, removed and changed lines above it, and of the stops that are the same. Exit 1.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "different" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "added": { "$ref": "#/$defs/count" },
+        "removed": { "$ref": "#/$defs/count" },
+        "changed": { "$ref": "#/$defs/count" },
+        "unchanged": { "$ref": "#/$defs/count" }
+      },
+      "required": ["type", "schemaVersion", "added", "removed", "changed", "unchanged"],
+      "not": { "properties": { "added": { "const": 0 }, "removed": { "const": 0 }, "changed": { "const": 0 } } }
+    },
+    "schemaVersion": {
+      "description": "The shape of the line. It goes up when a field is renamed, removed, or changes its type or meaning.",
+      "type": "integer",
+      "const": 1
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "stop": {
+      "description": "A step or stay line of a walk, with only the fields that are compared, as walk.schema.json describes them.",
+      "type": "object",
+      "properties": {
+        "line": { "description": "The number of the line in its file, from 1.", "type": "integer", "minimum": 1 },
+        "type": { "enum": ["step", "stay"] },
+        "index": { "description": "Only on a step line.", "type": "integer", "minimum": 1 },
+        "utterance": { "description": "What VoiceOver said. null when it said nothing.", "type": ["string", "null"] },
+        "possiblyTruncated": { "description": "Only when utterance is a string.", "type": "boolean" },
+        "moved": { "type": ["boolean", "null"] },
+        "ring": {
+          "description": "Only with --ring.",
+          "oneOf": [{ "$ref": "#/$defs/frame" }, { "type": "null" }]
+        }
+      },
+      "required": ["line", "type", "utterance", "moved"]
+    },
+    "frame": {
+      "description": "In points, from the top left of the screen.",
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      },
+      "required": ["x", "y", "width", "height"]
+    }
+  }
+}
