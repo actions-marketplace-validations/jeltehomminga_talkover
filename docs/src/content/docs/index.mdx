@@ -24,13 +24,13 @@ export const lines = raw.trim().split('\n').map((line) => JSON.parse(line));
 
 ## What VoiceOver said in Settings
 
-One walk of Apple's Settings app, iOS 27.2, on 16 December 2026. Each item is one place where VoiceOver stopped, in order, in its own words, and the recording after the list is the sound of the same walk, 35 seconds:
+One walk of Apple's Settings app, iOS 27.2, on 16 December 2026. Each item is one place where VoiceOver stopped, in order, in its own words, and the recording after the list is the sound of the same walk, 32 seconds:
 
 <Speech lines={lines} id="settings-walk" audio={audio} />
 
 The second stop shows a limit of VoiceOver: it sometimes cuts a text at 64 characters (UTF-16 units), so TalkOver marks every text of exactly that length.
 
-The walk waited 2 seconds after each stop, so that VoiceOver could finish speaking before the next move. Stop 2 is longer than that: in the recording, the move to stop 3 cuts it off.
+The walk waited 7 seconds after each stop, so that VoiceOver could finish speaking before the next move, and in the recording every silence between two stops is shortened to 0.6 seconds. So stop 2 is heard in full, "Apple Account, Sign in to access your iCloud data, the App Store, Apple services, and more", while its text above ends at "App Stor".
 
 <Image
   src={picture}
@@ -42,7 +42,7 @@ The walk waited 2 seconds after each stop, so that VoiceOver could finish speaki
 The command was:
 
 ```sh
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pause 2 --pictures settings-walk
+ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pause 7 --pictures settings-walk
 ```
 
 It stopped after 12 moves forward, as asked. These are the lines it printed:

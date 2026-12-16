@@ -17,7 +17,7 @@ The first 8 stops of a walk of Apple's Settings app, as VoiceOver said them:
 
 The text of stop 2 ends inside a word. It is 64 characters long, where the text that VoiceOver gives a test is sometimes cut, so its line says `"possiblyTruncated":true`. All 13 stops, with the command and the JSON lines, are in [the Settings example](examples/settings/transcript.md).
 
-To hear them, [a recording of this walk](examples/settings/settings-walk.m4a) gives VoiceOver's voice at all 13 stops in 35 seconds; the words are above, and all 13 in the example.
+To hear them, [a recording of this walk](examples/settings/settings-walk.m4a) gives VoiceOver's voice at all 13 stops in 32 seconds, stop 2 in full; the words are above, and all 13 in the example.
 
 ## Quick start
 

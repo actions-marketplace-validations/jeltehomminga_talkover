@@ -16,11 +16,11 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - `schemaVersion` on every JSON line, right after `type`; it is `1`.
 - `schema/walk.schema.json`, a JSON Schema of a walk's lines, and `npm run check:schema` in `docs/`, which checks the recorded walk of Settings against it.
 - `walk --pause <seconds>`: waits that long after each `step` and `stay` line, so that VoiceOver can finish speaking before the next move. From 0 to 10; 0, the default, walks as before. A stop still ends the walk at once, and a line's `seconds` leaves the pause out.
-- A recording of the walk of Settings, `examples/settings/settings-walk.m4a`, 35 seconds, linked from the README and played on the site's home page after the text.
+- A recording of the walk of Settings, `examples/settings/settings-walk.m4a`, 32 seconds with the silences between stops shortened, linked from the README and played on the site's home page after the text.
 
 ### Changed
 
-- The walk of Settings in `examples/settings/` and on the site was walked again, first with `schemaVersion`, then with `--pause 2` for the recording: the same 13 texts each time.
+- The walk of Settings in `examples/settings/` and on the site was walked again, first with `schemaVersion`, then with `--pause 7` for the recording: the same 13 texts each time.
 
 ## [0.6.0] - 2026-12-15
 
