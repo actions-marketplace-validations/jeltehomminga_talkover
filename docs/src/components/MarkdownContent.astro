@@ -1,0 +1,16 @@
+---
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+
+<Default {...Astro.props}><slot /></Default>
+
+{/* A table that scrolls sideways, as on a phone, needs a tab stop, or a keyboard cannot scroll it (WCAG 2.1.1). */}
+<script>
+  const tables = document.querySelectorAll('.sl-markdown-content table');
+  const update = () =>
+    tables.forEach((table) => (table.scrollWidth > table.clientWidth ? table.setAttribute('tabindex', '0') : table.removeAttribute('tabindex')));
+  update();
+  addEventListener('resize', update);
+</script>
