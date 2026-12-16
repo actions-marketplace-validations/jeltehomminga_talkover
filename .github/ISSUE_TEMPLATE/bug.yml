@@ -29,6 +29,14 @@ body:
       label: Output
       description: What the command wrote on stderr, and the JSON lines on stdout if any. Leave out private data.
       render: text
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of bin/talkover doctor
+      description: Run `bin/talkover doctor --udid <udid>` with the simulator you used, and paste all its lines. It checks macOS, Xcode, the simulator, the lock and VoiceOver, and changes nothing.
+      render: json
+    validations:
+      required: true
   - type: input
     id: talkover-version
     attributes:

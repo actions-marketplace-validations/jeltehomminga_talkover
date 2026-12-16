@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/jeltehomminga/talkover/discussions
+    about: Questions, and ideas that are not yet a bug or a feature, go to GitHub Discussions.
   - name: Report a security problem
-    url: https://github.com/jeltehomminga/talkover/security/policy
+    url: https://github.com/jeltehomminga/talkover/security/advisories/new
     about: Report it privately, as SECURITY.md says, and not in a public issue.
