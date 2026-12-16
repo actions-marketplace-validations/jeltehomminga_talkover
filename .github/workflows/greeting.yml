@@ -1,0 +1,30 @@
+# Thanks a person for the first issue they open here, and points to what helps. Issues only: a pull request
+# from a fork gets a read-only token, so this could not comment on one. On a new pull request, GitHub itself
+# links to CONTRIBUTING.md, and the pull request template asks for the sign-off.
+# Each action is pinned to a full commit SHA, with its version in the comment.
+name: Greeting
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: read # the action also looks for earlier pull requests
+
+jobs:
+  greet:
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
+        with:
+          issue_message: |
+            Thank you for your first issue in TalkOver! One person looks after TalkOver, in their free time, so an answer can take a week.
+
+            - When a walk or a build fails, `bin/talkover doctor --udid <udid>` shows most setup problems at once, each with a fix.
+            - [CONTRIBUTING.md](${{ github.server_url }}/${{ github.repository }}/blob/main/CONTRIBUTING.md) says how to build, test and send a fix.
+            - Every commit in a pull request needs a sign-off: `git commit -s`.
+          # The action requires it; this workflow runs only for issues, so it is never posted.
+          pr_message: Thank you for your first pull request in TalkOver!
