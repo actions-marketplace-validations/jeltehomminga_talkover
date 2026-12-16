@@ -1,0 +1,37 @@
+# Closes issues that wait for an answer, and nothing else: only issues with the label needs-info, never a pull
+# request. After 14 days without activity it adds the label stale with a reminder, 7 days later it closes the issue.
+# An answer after the reminder takes stale and needs-info away and adds needs-triage, so the issue comes back to
+# triage. An answer before the reminder does not: then the maintainer takes needs-info away at triage.
+# Each action is pinned to a full commit SHA, with its version in the comment.
+name: Stale
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write # the action keeps its state between runs in the Actions cache
+  issues: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-labels: needs-info
+          days-before-stale: 14
+          days-before-close: 7
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: stale
+          labels-to-remove-when-unstale: needs-info
+          labels-to-add-when-unstale: needs-triage
+          stale-issue-message: >-
+            This issue has waited 14 days for the information that was asked for. If you can add it, please
+            do: any comment keeps the issue open. Without one, it closes itself in 7 days.
+          close-issue-message: >-
+            Closed, because the information that was asked for did not come. Thank you for the report. When
+            you have it, comment here and it can be opened again, or open a new issue.

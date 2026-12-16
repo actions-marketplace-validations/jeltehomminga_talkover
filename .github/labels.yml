@@ -35,3 +35,6 @@
 - name: "ci"
   color: "#bfd4f2"
   description: "Changes a workflow or another file in .github/"
+- name: "stale"
+  color: "#cfd3d7"
+  description: "Waited 14 days for information; closes itself 7 days later"
