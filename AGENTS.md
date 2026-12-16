@@ -20,6 +20,7 @@ ios/tests/main.swift       the checks of the ring, the end of a walk and the lin
 tests/diff/                the lines test-run.sh expects of diff, also checked by check:schema
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
 schema/walk.schema.json    the JSON Schema of a walk's lines
+schema/diff.schema.json    the JSON Schema of the lines of talkover diff
 docs/src/content/docs/     the pages of the site (Astro Starlight)
 examples/settings/         a recorded walk of Apple's Settings app
 skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
@@ -31,7 +32,7 @@ skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
 - `run.sh` is zsh on purpose: bash cannot trap a signal that was ignored at its start. Use only what macOS ships (zsh, bash 3.2, jq, lockf, perl). Add no dependencies.
 - stdout carries only JSON lines, except the text of `--help`; every message goes to stderr.
 - Every line starts with `type`, then `schemaVersion`, then its fields in the order of `json-output.md`. Raise `schemaVersion` when a field is renamed or removed, or changes its type or meaning; a new field does not raise it.
-- A change to the lines also changes `schema/walk.schema.json` and `docs/src/content/docs/json-output.md`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
+- A change to the lines also changes `docs/src/content/docs/json-output.md`, and `schema/walk.schema.json` for a walk's lines or `schema/diff.schema.json` for those of `diff`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
 - Xcode 27.2 and iOS 27.2 only. The version is one variable at the top of `ios/run.sh`.
 - Android TalkBack is on the roadmap, for later, with the same JSON lines. Where a name or a field can be neutral, keep it free of iOS.
 - Every source file starts with the two SPDX lines of its neighbours.

@@ -11,10 +11,10 @@ These are under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md):
 - A sound recording of a walk, so that you can hear what VoiceOver said next to the text.
 - An Agent Skill, in a Claude Code plugin, for AI agents that run TalkOver.
 - `talkover diff`: compares two walks and says which stops VoiceOver said differently, with a recipe for CI.
+- CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
 
 ## Next
 
-- CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
 - A Homebrew formula and an `install.sh`.
 
 ## Later, maybe
