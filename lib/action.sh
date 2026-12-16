@@ -119,8 +119,8 @@ if ((code > 1)); then
 fi
 counts=$(tail -n 1 "$out/diff.jsonl")
 jq -r '"added=\(.added)", "removed=\(.removed)", "changed=\(.changed)", "unchanged=\(.unchanged)"' <<< "$counts" >> "$output"
-note "Compared with $(md "$INPUT_BASELINE"): $(jq -r "$defs"'"**\(.type)**, \(.added) added, \(.removed) removed,
-  \(.changed) changed, \(.unchanged) the same."' <<< "$counts")"
+note "Compared with $(md "$INPUT_BASELINE"): $(jq -r \
+  '"**\(.type)**, \(.added) added, \(.removed) removed, \(.changed) changed, \(.unchanged) the same."' <<< "$counts")"
 ((code == 0)) && finish same 0
 note ""
 note "| Change | Before | After |"

@@ -79,7 +79,8 @@ FAKE_WALKS="error.jsonl error.jsonl" act
 check "two walks that end in an error: exit 1, result error, what the second said in the summary"
 
 act INPUT_BASELINE="$FAKE/settings.jsonl" && outputs lines=walk/lines.jsonl added=0 removed=0 changed=0 unchanged=13 result=same &&
-  grep -q '\*\*same\*\*, 0 added' "$work/summary.md" && ! grep -q '^| Change' "$work/summary.md"
+  grep -q ': \*\*same\*\*, 0 added, 0 removed, 0 changed, 13 the same\.$' "$work/summary.md" &&
+  ! grep -q '^| Change' "$work/summary.md"
 check "the same as the baseline: result same, the counts, no table of changes, exit 0"
 
 act INPUT_BASELINE="$work/without-5.jsonl"
