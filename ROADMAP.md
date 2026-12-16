@@ -13,6 +13,7 @@ These are under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md):
 - `talkover diff`: compares two walks and says which stops VoiceOver said differently, with a recipe for CI.
 - CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
 - A Homebrew formula, an `install.sh` and a workflow that makes a release from a tag, ready for the first release.
+- A GitHub Action that walks and compares with a known-good walk, and a check that every commit of a pull request is signed off.
 
 ## Later, maybe
 

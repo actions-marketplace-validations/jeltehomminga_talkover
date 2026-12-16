@@ -83,7 +83,7 @@ ios/run.sh doctor [--udid <udid>]
 bin/talkover diff [--ring] <before.jsonl> <after.jsonl>
 ```
 
-`bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints them with three examples and the exit codes. `bin/talkover diff` compares the stops of two walks and needs no simulator: exit 0 when VoiceOver said the same, 1 when a stop was added, removed or changed, 2 when a file cannot be read or holds no walk. The [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/) uses it to fail a job when VoiceOver says something else. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
+`bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints them with three examples and the exit codes. `bin/talkover diff` compares the stops of two walks and needs no simulator: exit 0 when VoiceOver said the same, 1 when a stop was added, removed or changed, 2 when a file cannot be read or holds no walk. The [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/) uses it to fail a job when VoiceOver says something else. In GitHub Actions, `uses: jeltehomminga/talkover@<commit>` walks and compares in one step, with a summary on the job's page. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
 
 A walk moves on as soon as it has VoiceOver's text, often while VoiceOver is still speaking. To hear each stop to its end, give `--pause 2`, and the walk waits 2 seconds after each stop (any number from 0 to 10; 0 by default). The text is the same with or without it. A long text can still be cut off by the next move, as stop 2 in the recording above.
 
@@ -118,6 +118,8 @@ The full documentation is on [the TalkOver site](https://jeltehomminga.github.io
 ```
 bin/talkover               the command, which hands diff to lib/diff.zsh and the rest to ios/run.sh
 lib/diff.zsh               talkover diff, which compares two walks (zsh and jq, no simulator)
+action.yml                 the GitHub Action, which walks and compares; its steps are lib/action.sh
+lib/action.sh              the steps of the action: doctor, the walk, talkover diff, the job summary (bash)
 ios/run.sh                 the walk, the other commands and doctor
 ios/test-run.sh            the checks without a simulator
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
@@ -127,6 +129,7 @@ examples/settings/         a walk of Apple's Settings app, as text and as sound
 schema/walk.schema.json    the JSON Schema of a walk's lines
 schema/diff.schema.json    the JSON Schema of the lines of talkover diff
 tests/diff/                the lines that ios/test-run.sh expects of talkover diff
+tests/action-test.sh       the checks of lib/action.sh, with a fake talkover
 docs/                      the site
 skills/talkover/SKILL.md   the Agent Skill, for AI agents that run TalkOver
 .claude-plugin/            the Claude Code plugin and marketplace that carry the skill

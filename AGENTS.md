@@ -5,6 +5,7 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 ## Commands
 
 - `ios/test-run.sh`: the checks, without a simulator, in under a minute. Run it before every commit. It exits 0 when every check says `ok`; a `FAIL` line shows the stderr of what failed.
+- `tests/action-test.sh`: the checks of the GitHub Action's script, with a fake talkover, in a second. Run it next to `ios/test-run.sh` before every commit.
 - `bin/talkover doctor`: whether this Mac can run a real walk. It changes nothing.
 - The site, in `docs/`, with the Node version of `docs/.node-version`: `npm ci`, `npm run build`, `npm run check:a11y`, `npm run check:schema`.
 - A real walk needs a booted simulator with iOS 27.2, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name.
@@ -14,10 +15,13 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 ```
 bin/talkover               the command; hands diff to lib/diff.zsh, the rest to ios/run.sh
 lib/diff.zsh               talkover diff: compares two walks, with zsh and jq only, nothing of iOS
+action.yml                 the GitHub Action, which walks and compares; its steps are lib/action.sh
+lib/action.sh              the steps of the action: doctor, the walk, talkover diff, the job summary (bash)
 ios/run.sh                 walk, audit, tree, turn, doctor and --help (zsh)
 ios/test-run.sh            the checks, with fakes of xcodebuild, xcrun and the others (bash)
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
 tests/diff/                the lines test-run.sh expects of diff, also checked by check:schema
+tests/action-test.sh       the checks of lib/action.sh, with a fake talkover
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
 schema/walk.schema.json    the JSON Schema of a walk's lines
 schema/diff.schema.json    the JSON Schema of the lines of talkover diff
