@@ -7,7 +7,7 @@ This recipe takes you from a React Native app in the iOS Simulator to the words 
 
 ## Start the app
 
-TalkOver needs Xcode 27.2 and a booted simulator with iOS 27.2. List the booted simulators:
+TalkOver needs Xcode 27.2 or later and a booted simulator with iOS 27.2 or later. List the booted simulators:
 
 ```sh
 xcrun simctl list devices booted

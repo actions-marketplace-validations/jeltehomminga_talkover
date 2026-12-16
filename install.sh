@@ -4,7 +4,8 @@
 # Installs TalkOver from a release on GitHub, for a Mac without Homebrew. It downloads the release's tarball,
 # checks it against the release's sha256, unpacks it in ~/.local/share/talkover/<version> and links
 # ~/.local/bin/talkover to it. It asks for no sudo and changes nothing outside those two folders; another
-# version stays where it is. TalkOver also needs Xcode 27.2 and the iOS 27.2 runtime: talkover doctor checks them.
+# version stays where it is. TalkOver also needs Xcode 27.2 or later and a simulator runtime of iOS 27.2 or
+# later: talkover doctor checks them.
 #
 #   bash install.sh                     the latest release
 #   bash install.sh --version v0.7.0    another one

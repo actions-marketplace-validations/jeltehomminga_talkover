@@ -14,7 +14,8 @@ trap - INT TERM HUP # during the checks and the build a signal simply ends this 
 trap '' PIPE        # a reader of stdout that went away is handled in copy
 setopt no_bg_nice   # zsh gives commands started with & a lower priority
 
-version=27.2 # of Xcode and iOS. On 27.0 VoiceOver breaks after it was turned off and on.
+oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
+why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
 usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
@@ -24,7 +25,7 @@ usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-si
 The kinds, all by default: ${(j:, :)kinds}."
 help="$usage
 
-Examples, with the UDID of a booted simulator with iOS $version in \$UDID (xcrun simctl list devices booted):
+Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDID (xcrun simctl list devices booted):
   $0 doctor --udid \"\$UDID\"
   $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
   $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
@@ -51,10 +52,21 @@ check_udid() {
   [[ $udid =~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' ]]
 }
 
+# Whether $1 is a version (27.2, 27.10, 28.0) of $oldest or later, compared part by part as numbers.
+recent() {
+  local -a match mbegin mend have=(${(s:.:)1}) need=(${(s:.:)oldest})
+  local i
+  [[ $1 =~ '^[0-9]+(\.[0-9]+)*$' ]] || return 1
+  for i in {1..$#need}; do
+    ((${have[i]:-0} == need[i])) || return $((${have[i]:-0} < need[i]))
+  done
+}
+
 check_xcode() {
   found=$(xcodebuild -version 2>&1)
-  problem="The runner needs Xcode $version. xcodebuild -version says: $found"
-  [[ ${found%%$'\n'*} == "Xcode $version" ]]
+  xcode=${${found%%$'\n'*}#Xcode }
+  problem="The runner needs Xcode $oldest or later. xcodebuild -version says: $found"
+  recent $xcode
 }
 
 check_simulator() {
@@ -62,8 +74,8 @@ check_simulator() {
     problem="Simulator $udid is not booted or does not exist. simctl says: $found"
     return 1
   }
-  problem="The runner needs a simulator with iOS $version. $udid has iOS $found."
-  [[ $found == "$version" ]]
+  problem="The runner needs a simulator with iOS $oldest or later. $udid has iOS $found."
+  recent $found
 }
 
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
@@ -88,7 +100,8 @@ voiceover_on() {
 
 # Whether this Mac can run TalkOver: one JSON line per check, then an end line. It changes nothing and holds no lock.
 doctor() {
-  local -a failed booted
+  local -a failed booted named
+  local -aU runtimes # a Mac can have two runtimes of the same iOS version
   local checks=0 name line header verdict
   json() { # a JSON string
     local text=${1//\\/\\\\}
@@ -116,28 +129,31 @@ doctor() {
   done
   check_xcode
   report xcode $? "${found%%$'\n'*}" "$problem" \
-    "Install Xcode $version and select it: sudo xcode-select --switch <your Xcode $version>.app"
-  xcrun simctl list runtimes 2>&1 | grep -q "^iOS $version "
-  report runtime $? "The iOS $version simulator runtime is installed." "No iOS $version simulator runtime is installed." \
-    "Install it in Xcode, under Settings, Components, or with xcodebuild -downloadPlatform iOS."
+    "Install Xcode $oldest or later and select it: sudo xcode-select --switch <your Xcode>.app. $why"
+  for line in "${(@f)$(xcrun simctl list runtimes 2>&1)}"; do
+    [[ $line =~ '^iOS ([0-9.]+) ' ]] && recent $match[1] && runtimes+=($match[1])
+  done
+  (($#runtimes))
+  report runtime $? "Installed: iOS ${(j:, iOS :)runtimes}." "No simulator runtime with iOS $oldest or later is installed." \
+    "Install one in Xcode, under Settings, Components, or with xcodebuild -downloadPlatform iOS. $why"
 
   if [[ -n $option[--udid] ]]; then
     check_udid && check_simulator
-    report simulator $? "$udid is booted, with iOS $version." "$problem" \
-      "Boot a simulator with iOS $version (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them."
+    report simulator $? "$udid is booted, with iOS $found." "$problem" \
+      "Boot a simulator with iOS $oldest or later (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them. $why"
     (($failed[(Ie)simulator])) && udid=
   else
     for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
-      [[ $line == '-- '* ]] && header=$line
-      [[ $header == "-- iOS $version --" && $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1])
+      [[ $line == '-- '* ]] && header=${${line#-- iOS }% --}
+      recent $header && [[ $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1]) named+=("$match[1] (iOS $header)")
     done
     udid=${booted[1]}
     (($#booted == 1)) || udid=
-    found="Booted with iOS $version: ${(j:, :)booted}."
+    found="Booted with iOS $oldest or later: ${(j:, :)named}."
     (($#booted > 1)) && found+=" Give --udid to check the lock and VoiceOver of one of them."
     (($#booted))
-    report simulator $? "$found" "No simulator with iOS $version is booted." \
-      "Boot an iPhone simulator with iOS $version: xcrun simctl boot <udid>. xcrun simctl list devices shows them."
+    report simulator $? "$found" "No simulator with iOS $oldest or later is booted." \
+      "Boot an iPhone simulator with iOS $oldest or later: xcrun simctl boot <udid>. xcrun simctl list devices shows them. $why"
   fi
   if [[ -n $udid ]]; then
     line=$(lock)
@@ -242,8 +258,8 @@ lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turn
 
 cd "${0:A:h}" || exit 1
 
-check_xcode || fail "$problem"
-check_simulator || fail "$problem"
+check_xcode || fail "$problem"$'\n'"$why"
+check_simulator || fail "$problem"$'\n'"$why"
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 
@@ -280,7 +296,7 @@ start() {
     TEST_RUNNER_TALKOVER_OUTPUT=$run/out.jsonl \
     TEST_RUNNER_TALKOVER_STOP=$run/stop \
     TEST_RUNNER_TALKOVER_PID=$$ \
-    TEST_RUNNER_TALKOVER_XCODE=$version \
+    TEST_RUNNER_TALKOVER_XCODE=$xcode \
     TEST_RUNNER_TALKOVER_BUNDLE_ID=$option[--bundle-id] \
     TEST_RUNNER_TALKOVER_MAX_REPEATS=$option[--max-repeats] \
     TEST_RUNNER_TALKOVER_MAX_SILENT=$option[--max-silent] \

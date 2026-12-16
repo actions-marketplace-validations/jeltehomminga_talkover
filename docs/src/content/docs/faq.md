@@ -29,7 +29,7 @@ VoiceOver speaks aloud during a walk. Whether a walk works the same with the Mac
 
 ## Can it run in CI?
 
-Not tried yet. It needs a Mac with Xcode 27.2 and an iOS 27.2 simulator runtime, a booted simulator, and your app running on the right screen. Let your script wait for `run.sh`: a run stops when the process that started it ends. The exit code and the `end` line tell the script how it went.
+Not tried yet. It needs a Mac with Xcode 27.2 or later and a simulator runtime of iOS 27.2 or later, a booted simulator, and your app running on the right screen. Let your script wait for `run.sh`: a run stops when the process that started it ends. The exit code and the `end` line tell the script how it went.
 
 ## Why does a text end in the middle of a word?
 

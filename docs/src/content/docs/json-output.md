@@ -23,7 +23,7 @@ The lines of a walk are also described as a JSON Schema (draft 2020-12), in `sch
 |---|---|---|
 | `type` | string | `"start"` |
 | `runner` | string | The version of the runner |
-| `xcode` | string | The version of Xcode. `run.sh` accepts only `27.2` |
+| `xcode` | string | The version of Xcode that `run.sh` found. It accepts 27.2 or later |
 | `ios` | string | The version of iOS in the simulator, as the runner reads it |
 | `bundleId` | string | The app. Not on a turn, which needs no app |
 
@@ -165,8 +165,8 @@ For an orientation it does not know, the runner writes `"error"` with a `message
 `bin/talkover doctor [--udid <udid>]`, the same as `ios/run.sh doctor`, checks whether this Mac can walk, in a second or two. It changes nothing, starts no runner and does not hold the lock. It writes one `check` line per check, then an `end` line:
 
 ```json
-{"type":"check","schemaVersion":1,"name":"xcode","ok":true,"detail":"Xcode 27.2"}
-{"type":"check","schemaVersion":1,"name":"simulator","ok":false,"detail":"Simulator 00000000-0000-0000-0000-000000000000 is not booted or does not exist. simctl says: Invalid device: 00000000-0000-0000-0000-000000000000","fix":"Boot a simulator with iOS 27.2 (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them."}
+{"type":"check","schemaVersion":1,"name":"xcode","ok":true,"detail":"Xcode 27.3"}
+{"type":"check","schemaVersion":1,"name":"simulator","ok":false,"detail":"Simulator 00000000-0000-0000-0000-000000000000 is not booted or does not exist. simctl says: Invalid device: 00000000-0000-0000-0000-000000000000","fix":"Boot a simulator with iOS 27.2 or later (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them. On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."}
 {"type":"end","schemaVersion":1,"ok":false,"checks":10,"failed":["simulator"]}
 ```
 
@@ -186,10 +186,10 @@ The checks, in this order:
 |---|---|
 | `macos` | That this is macOS, and which version |
 | `zsh`, `jq`, `lockf`, `perl` | That `run.sh` finds them. They come with macOS, `jq` since macOS 15 |
-| `xcode` | That the selected Xcode is 27.2 |
-| `runtime` | That the iOS 27.2 simulator runtime is installed |
-| `simulator` | With `--udid`: that this simulator is booted and has iOS 27.2. Without it: which booted simulators have iOS 27.2, and fails when none has |
-| `lock` | That no run holds the lock of the simulator. Only with a simulator: the one of `--udid`, or the only booted one with iOS 27.2 |
+| `xcode` | That the selected Xcode is 27.2 or later, and which version it is |
+| `runtime` | That a simulator runtime of iOS 27.2 or later is installed, and which ones |
+| `simulator` | With `--udid`: that this simulator is booted and has iOS 27.2 or later, and which version. Without it: which booted simulators have iOS 27.2 or later, each with its version, and fails when none has |
+| `lock` | That no run holds the lock of the simulator. Only with a simulator: the one of `--udid`, or the only booted one with iOS 27.2 or later |
 | `voiceover` | Whether VoiceOver is on in that simulator. Information only: a walk and an audit turn it off first |
 | `runner` | Whether the runner is built for these sources, or the next run builds it first. Information only |
 | `sound` | Whether the Mac's sound is muted. Information only: a muted Mac still gives every text, and VoiceOver is only not heard |
@@ -259,7 +259,7 @@ Exit 0 when the walks are the same, 1 when they differ, and 2 when a file cannot
 | Code | When |
 |---|---|
 | `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
-| `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
+| `1` | It could not start: a wrong option, an Xcode older than 27.2, a simulator that is not booted or has an iOS older than 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 `diff` has its own: 0 the same, 1 different, 2 a file that cannot be read or holds no walk, or a wrong option. See [A diff](#a-diff).

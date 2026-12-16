@@ -32,6 +32,7 @@ cp "$work/release/v9.9.9/talkover-9.9.9.tar.gz" "$work/release/v9.9.8/talkover-9
 echo "0000  talkover-9.9.8.tar.gz" > "$work/release/v9.9.8/talkover-9.9.8.tar.gz.sha256"
 mkdir "$work/.git" # the runner is in a clone, which builds in its own ios/build
 echo 27.2 > "$FAKE/xcode"
+echo 27.2 > "$FAKE/ios" # of A and B, and of the runtime
 touch "$FAKE/pids"
 
 cleanup() {
@@ -61,11 +62,11 @@ cat > "$work/bin/xcrun" << 'END'
 case "$2 $3" in
   "getenv C"*) echo 27.0 ;;
   "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
-  "getenv "*) echo 27.2 ;;
+  "getenv "*) cat "$FAKE/ios" ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
-  "list runtimes") echo "iOS 27.2 (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
+  "list runtimes") echo "iOS $(cat "$FAKE/ios") (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
   "list devices") printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " \
-    "-- iOS 27.2 --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
+    "-- iOS $(cat "$FAKE/ios") --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
 esac
 END
 
@@ -123,7 +124,7 @@ say() {
   printf '%s\n' "$1" | tee -a "$FAKE/said-$udid" >> "$TALKOVER_OUTPUT"
 }
 : > "$FAKE/said-$udid"
-say '{"type":"start","schemaVersion":1,"runner":"0.3.1","xcode":"27.2","ios":"27.2"}'
+say "{\"type\":\"start\",\"schemaVersion\":1,\"runner\":\"0.3.1\",\"xcode\":\"$TALKOVER_XCODE\",\"ios\":\"27.2\"}"
 if [[ $method == testTurn ]]; then
   say "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
   exit
@@ -244,9 +245,16 @@ refused "--orientation has to be portrait or landscape, not upside-down" turn --
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
 refused "not booted or does not exist" walk --udid $D --bundle-id x
 refused "$C has iOS 27.0" walk --udid $C --bundle-id x
-echo 27.0 > "$FAKE/xcode"
-refused "needs Xcode 27.2. xcodebuild -version says: Xcode 27.0" walk --udid $A --bundle-id x
-echo 27.2 > "$FAKE/xcode"
+for found in 27.1 26.5; do
+  echo $found > "$FAKE/xcode"
+  refused "needs Xcode 27.2 or later. xcodebuild -version says: Xcode $found" walk --udid $A --bundle-id x
+  echo 27.2 > "$FAKE/xcode"
+  echo $found > "$FAKE/ios"
+  refused "needs a simulator with iOS 27.2 or later. $A has iOS $found." walk --udid $A --bundle-id x
+  echo 27.2 > "$FAKE/ios"
+done
+said "On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
+check "a refusal of a version says why"
 for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
   $asked > "$work/out" 2> "$work/err"
   [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
@@ -291,6 +299,14 @@ for seconds in 0 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"
 done
+for found in 27.3 27.10 28.0; do
+  echo $found > "$FAKE/xcode"
+  echo $found > "$FAKE/ios"
+  walk $A && printed && head -1 "$work/out" | grep -q -F "\"xcode\":\"$found\""
+  check "Xcode and iOS $found: a walk, and the start line names Xcode $found"
+done
+echo 27.2 > "$FAKE/xcode"
+echo 27.2 > "$FAKE/ios"
 
 touch "$runner/TalkOver.xcodeproj/xcuserdata/state"
 walk $A && builds 1
@@ -436,8 +452,17 @@ check "a turn, without an app: stdout byte for byte, exit 0, only testTurn, with
 echo "# Doctor"
 "$runner/run.sh" doctor > "$work/out" 2> "$work/err" && ! grep -q '"ok":false' "$work/out" &&
   ! grep -qv '^{"type":"[a-z]*","schemaVersion":1,' "$work/out" && grep -q '"name":"lock","ok":true' "$work/out" &&
-  [[ $(tail -1 "$work/out") == '{"type":"end","schemaVersion":1,"ok":true,'* ]] && said "checks passed"
+  [[ $(tail -1 "$work/out") == '{"type":"end","schemaVersion":1,"ok":true,'* ]] && said "checks passed" &&
+  grep -q -F "\"name\":\"simulator\",\"ok\":true,\"detail\":\"Booted with iOS 27.2 or later: $A (iOS 27.2).\"" "$work/out"
 check "doctor, one booted simulator with iOS 27.2: every check passes, also its lock, schemaVersion 1 on every line, exit 0"
+echo 27.10 > "$FAKE/xcode"
+echo 27.10 > "$FAKE/ios"
+talkover doctor --udid $A > "$work/out" 2> "$work/err" &&
+  grep -q -F '"name":"xcode","ok":true,"detail":"Xcode 27.10"' "$work/out" &&
+  grep -q -F '"name":"runtime","ok":true,"detail":"Installed: iOS 27.10."' "$work/out" &&
+  grep -q -F "\"name\":\"simulator\",\"ok\":true,\"detail\":\"$A is booted, with iOS 27.10.\"" "$work/out"
+check "doctor, Xcode and iOS 27.10: the checks of Xcode, the runtime and the simulator name 27.10, exit 0"
+echo 27.2 > "$FAKE/ios"
 echo 27.0 > "$FAKE/xcode"
 before=$(ls -l "$FAKE" "$runner")
 talkover doctor --udid $D > "$work/out" 2> "$work/err"

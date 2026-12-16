@@ -8,7 +8,7 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 - `tests/action-test.sh`: the checks of the GitHub Action's script, with a fake talkover, in a second. Run it next to `ios/test-run.sh` before every commit.
 - `bin/talkover doctor`: whether this Mac can run a real walk. It changes nothing.
 - The site, in `docs/`, with the Node version of `docs/.node-version`: `npm ci`, `npm run build`, `npm run check:a11y`, `npm run check:schema`.
-- A real walk needs a booted simulator with iOS 27.2, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name.
+- A real walk needs a booted simulator with iOS 27.2 or later, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name.
 
 ## Layout
 
@@ -41,7 +41,7 @@ RELEASING.md               the steps of a release, in order
 - stdout carries only JSON lines, except the text of `--help`; every message goes to stderr.
 - Every line starts with `type`, then `schemaVersion`, then its fields in the order of `json-output.md`. Raise `schemaVersion` when a field is renamed or removed, or changes its type or meaning; a new field does not raise it.
 - A change to the lines also changes `docs/src/content/docs/json-output.md`, and `schema/walk.schema.json` for a walk's lines or `schema/diff.schema.json` for those of `diff`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
-- Xcode 27.2 and iOS 27.2 only. The version is one variable at the top of `ios/run.sh`.
+- Xcode 27.2 or later and iOS 27.2 or later, compared as numbers (27.10 is later than 27.9); a later major version passes too. The oldest is one variable at the top of `ios/run.sh`. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. The recorded walks in `examples/` and `docs/src/data/` ran on 27.2: keep them as they were recorded.
 - Android TalkBack is on the roadmap, for later, with the same JSON lines. Where a name or a field can be neutral, keep it free of iOS.
 - Every source file starts with the two SPDX lines of its neighbours.
 - Sign off every commit: `git commit -s` (see `CONTRIBUTING.md`).

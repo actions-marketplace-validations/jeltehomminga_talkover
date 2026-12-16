@@ -21,7 +21,7 @@ To hear them, [a recording of this walk](examples/settings/settings-walk.m4a) gi
 
 ## Quick start
 
-On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2, install TalkOver with [Homebrew](https://brew.sh), then walk Apple's Settings app:
+On a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later, install TalkOver with [Homebrew](https://brew.sh), then walk Apple's Settings app:
 
 ```sh
 brew trust --formula jeltehomminga/tap/talkover && brew install jeltehomminga/tap/talkover
@@ -29,7 +29,7 @@ UDID=$(xcrun simctl list devices booted | grep -m1 -oE '[0-9A-F-]{36}') && xcrun
 talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
 ```
 
-Homebrew 7 installs a formula from a tap outside Homebrew only once you trust it; the first line trusts this one formula and nothing else. The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
+Homebrew 7 installs a formula from a tap outside Homebrew only once you trust it; the first line trusts this one formula and nothing else. The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2 or later. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
 
 When something does not work, run `talkover doctor --udid "$UDID"` first. It checks this Mac, Xcode, the simulator and the tools in a second or two, says what to fix, and changes nothing.
 
@@ -63,7 +63,7 @@ The [AI agent recipe](https://jeltehomminga.github.io/talkover/recipes/ai-agent/
 ## Limits
 
 - **Simulator only.** No walks on a device.
-- **macOS only, with Xcode 27.2 and iOS 27.2.** On iOS 27.0, VoiceOver breaks after it was turned off and on.
+- **macOS only, with Xcode 27.2 or later and iOS 27.2 or later.** Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. On iOS 27.0, VoiceOver breaks after it was turned off and on; 27.1 was never tried.
 - **It plays aloud.** VoiceOver speaks through the Mac's sound during every walk. With the sound muted you hear nothing, and the walk gives the same text.
 - **Text can be cut at 64 characters.** The text that VoiceOver gives a test is sometimes cut there. Every text of exactly 64 UTF-16 units gets `"possiblyTruncated":true`, because TalkOver cannot tell a cut text from one of that length.
 - **VoiceOver sometimes gets stuck on screens that scroll**, and the walk ends before the end of the screen.

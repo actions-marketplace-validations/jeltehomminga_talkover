@@ -3,7 +3,7 @@ title: Quick start
 description: Walk Apple's Settings app with VoiceOver in three lines, and read what it said.
 ---
 
-You need a Mac with Xcode 27.2 and an iPhone simulator with iOS 27.2 that is booted. Nothing else: TalkOver uses only what comes with macOS and Xcode.
+You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. Nothing else: TalkOver uses only what comes with macOS and Xcode.
 
 ## Install
 
@@ -44,7 +44,7 @@ The walk moves on as soon as it has VoiceOver's text, often while VoiceOver is s
 
 ## When something does not work
 
-Run `talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode 27.2, the iOS 27.2 runtime, the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
+Run `talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode and the iOS runtime (27.2 or later), the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
 
 ## What you get
 

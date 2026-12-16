@@ -19,8 +19,9 @@ class Talkover < Formula
 
   def caveats
     <<~EOS
-      TalkOver also needs what Homebrew cannot install: Xcode 27.2, selected with xcode-select,
-      and the iOS 27.2 simulator runtime. To check them, and a booted simulator:
+      TalkOver also needs what Homebrew cannot install: Xcode 27.2 or later, selected with
+      xcode-select, and a simulator runtime of iOS 27.2 or later. Tried on Xcode 27.2 and 27.3,
+      with iOS 27.2. To check them, and a booted simulator:
         talkover doctor
       The first walk builds TalkOver's runner in a folder under:
         $(getconf DARWIN_USER_CACHE_DIR)talkover

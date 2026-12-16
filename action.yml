@@ -1,5 +1,5 @@
 # A composite action: doctor, a walk with real VoiceOver, and talkover diff against a baseline, with a job summary.
-# The workflow that uses it boots a simulator with iOS 27.2, installs the app and opens it on the screen to walk:
+# The workflow that uses it boots a simulator with iOS 27.2 or later, installs the app and opens it on the screen to walk:
 # docs/src/content/docs/recipes/ci.md shows how. The steps are in lib/action.sh, which tests/action-test.sh checks.
 # The inputs reach the script through env:, never inside run:, so that no value can become shell code.
 name: TalkOver walk
@@ -7,7 +7,7 @@ description: Walks an iOS app in the Simulator with real VoiceOver, and compares
 
 inputs:
   udid:
-    description: The UDID of a booted simulator with iOS 27.2, with the app open on the screen to walk.
+    description: The UDID of a booted simulator with iOS 27.2 or later, with the app open on the screen to walk.
     required: true
   bundle-id:
     description: The bundle ID of the app.
