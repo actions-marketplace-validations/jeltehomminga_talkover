@@ -11,7 +11,8 @@ Each of these tools goes its own way with screen readers in tests, and each does
 |---|---|---|---|---|
 | What it does | Writes down what real VoiceOver says at each stop | Checks what real VoiceOver does: focus order, focus that the app moves, announcements, the rotor | Collects accessibility evidence: screen reader transcripts, checks, screenshots, reports and a draft OpenACR | Drives screen readers on the desktop from tests and scripts, with one API |
 | Where | The iOS Simulator. Android TalkBack is on the roadmap, for later | The iOS Simulator and devices | Android, with real TalkBack. iOS, computed, with real VoiceOver as an option that it marks as partial. The web, as an experiment | VoiceOver on macOS, NVDA on Windows, Orca on Linux |
-| How | Apple's `XCUIVoiceOverService`, from a zsh command | Apple's `XCUIVoiceOverService`, from the `vofocus` command and an MCP server | A command, a library and a GitHub Action | A library, from Jest, Playwright or a plain script |
+| How | Apple's `XCUIVoiceOverService`, from a zsh command and a GitHub Action | Apple's `XCUIVoiceOverService`, from the `vofocus` command and an MCP server | A command, a library, and a GitHub Action that drafts an OpenACR | A library, from Jest, Playwright or a plain script |
+| CI | A GitHub Action walks and compares with a known-good walk. TalkOver's own walk job runs on GitHub's hosted macOS runners | Its README: a workflow in its repo "runs the demo scenarios on a GitHub-hosted macOS runner's Simulator". Recording VoiceOver's sound into its videos stalls there, and the run goes on without sound | Its README: "aloud runs fine on GitHub-hosted runners", with a template whose iOS job "boots a simulator on a macOS runner" | Its setup command has a `--ci` flag. Its README does not say which runners work |
 | Output | JSON lines with `schemaVersion` and a published JSON Schema. A screenshot per stop, and the frame of VoiceOver's ring when it can be found. Texts that may be cut at 64 characters are marked | What VoiceOver says at each stop. Pass or fail per YAML scenario, JUnit XML, screenshots, videos with captions of what VoiceOver said. Speech cut at 64 characters on a device is marked | HTML reports, transcripts, screenshots, a draft OpenACR in YAML | The spoken phrases, in your code |
 | Needs | Xcode 27.2 and an iOS 27.2 simulator. `zsh`, `jq`, `lockf` and `perl` come with macOS | Xcode 27 or later and iOS 27 or later. Installs with Homebrew or a script; XcodeGen only to build from a checkout | Node.js 22 or later. For iOS, `idb`. For Android, a TalkBack build that aloud makes from Google's source | Node, and a setup step for the screen reader |
 | License | Apache-2.0 | Apache-2.0 | CC0-1.0 | MIT |
@@ -29,7 +30,7 @@ Each of these tools goes its own way with screen readers in tests, and each does
 
 ## What TalkOver does not do
 
-- **It checks no expected speech.** It writes down what VoiceOver said; a person, or a tool that reads the lines, compares. VOFocus runs YAML scenarios that fail when VoiceOver does something else.
+- **No hand-written expectations.** `talkover diff` compares a walk with an earlier walk and says which stops differ, but there is no way to write down what VoiceOver should say. VOFocus runs YAML scenarios that fail when VoiceOver does something else.
 - **No real devices.** The Simulator only. VOFocus runs on devices too.
 - **No Android today.** Real TalkBack in the emulator, with the same JSON lines, is on the [roadmap](https://github.com/jeltehomminga/talkover/blob/main/ROADMAP.md). aloud uses real TalkBack now.
 - **No rotor and no adjustable controls.** VOFocus checks the rotor and adjustable controls.

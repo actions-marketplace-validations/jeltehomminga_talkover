@@ -15,7 +15,80 @@ bin/talkover walk --udid "$UDID" --bundle-id com.example.basket --max-moves 30 >
 
 Read the lines, for instance with `jq -r 'select(.type == "step") | "\(.index)  \(.utterance)"' walk.jsonl`. When they are what VoiceOver should say, keep them in the app's repo, as `walks/basket.jsonl`. They hold the app's own texts and nothing else; leave out `--pictures`, whose screenshots do not belong in the repo.
 
-## Walk and compare in the job
+## Walk and compare with GitHub Actions
+
+TalkOver's repo is a GitHub Action too. Your workflow makes the simulator, builds and installs the app, and opens it on the screen to walk. The action then checks the runner with `doctor`, walks, compares with the known-good walk and writes a summary of both on the job's page. This workflow does it on GitHub's hosted macOS runners for an app called Basket:
+
+```yaml
+name: VoiceOver
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  walk:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image's default is another Xcode; TalkOver needs 27.2.
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Make and boot an iPhone simulator with iOS 27.2
+        id: simulator
+        run: |
+          udid=$(xcrun simctl create walk com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro \
+            com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+      - name: Build the app, install it and open it
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild build -scheme Basket -configuration Release \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/Basket.app
+          xcrun simctl launch "$UDID" com.example.basket
+      - id: talkover
+        uses: jeltehomminga/talkover@<full commit SHA of a release> # and its version
+        timeout-minutes: 20
+        with:
+          udid: ${{ steps.simulator.outputs.udid }}
+          bundle-id: com.example.basket
+          max-moves: 30
+          baseline: walks/basket.jsonl
+      # The walk's lines and logs, for a person to read, also when the walk failed or differed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: voiceover-walk
+          path: talkover-walk/
+```
+
+For a React Native or Expo app, build and install it as in the [React Native recipe](/talkover/recipes/react-native/), with a Release build: it holds its JavaScript, so it needs no Metro server, and it shows no development warnings. Open the app at the screen of the known-good walk: the walk starts on the screen as it is.
+
+The step fails when `doctor` finds a problem, when the walk fails, and when VoiceOver said something else than in the known-good walk. On a new runner VoiceOver is sometimes not ready for the first walk, which then ends in an error; the action walks once more after a minute, on the screen as the first walk left it, and the summary says so.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `udid` | | The booted simulator with iOS 27.2, with the app open |
+| `bundle-id` | | The app |
+| `max-moves` | `200` | The walk stops after this many moves forward. Keep it the same as for the known-good walk |
+| `pause` | `0` | Seconds to wait at each stop |
+| `pictures` | `false` | `true` keeps a screenshot of each stop, in `pictures/` |
+| `baseline` | | The known-good walk. Without it, the action only walks |
+| `fail-on-change` | `true` | `false` reports what differs and does not fail the step |
+| `folder` | `talkover-walk` | Where `lines.jsonl`, `doctor.jsonl`, `diff.jsonl` and the logs go |
+
+Its outputs, for the steps after it, such as `steps.talkover.outputs.result`: `lines`, the path of the walk's lines; `result`, `same`, `different` or `error`, and empty when there is no baseline; and the counts `added`, `removed`, `changed` and `unchanged`.
+
+The summary on the job's page lists every stop, then the stops that were added, removed or changed. The texts in it come from the app, so the action writes each punctuation mark as an HTML character reference: a `|`, a `<` or a backtick in a label shows as itself and does not break the table. The action needs no secrets and no network.
+
+TalkOver's own [walk job](https://github.com/jeltehomminga/talkover/blob/main/.github/workflows/ci.yml) does the same with Apple's Settings app: a walk on GitHub's hosted runners, compared with `examples/settings/lines.jsonl`. It only reports, with `fail-on-change: false`: a new runner can show one row more in Settings while iOS still indexes, and `moved` differs after a scroll.
+
+## Walk and compare in another CI
 
 The job runs on a Mac with Xcode 27.2, a booted simulator with iOS 27.2, the app installed and open on the same screen, and a clone of TalkOver:
 
