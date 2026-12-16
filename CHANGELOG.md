@@ -17,6 +17,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - `schema/walk.schema.json`, a JSON Schema of a walk's lines, and `npm run check:schema` in `docs/`, which checks the recorded walk of Settings against it.
 - `walk --pause <seconds>`: waits that long after each `step` and `stay` line, so that VoiceOver can finish speaking before the next move. From 0 to 10; 0, the default, walks as before. A stop still ends the walk at once, and a line's `seconds` leaves the pause out.
 - A recording of the walk of Settings, `examples/settings/settings-walk.m4a`, 32 seconds with the silences between stops shortened, linked from the README and played on the site's home page after the text.
+- CI on GitHub: every push to `main` and every pull request builds the runner with Xcode 27.2 and runs `ios/test-run.sh` on `xcode-27`, and builds and checks the docs on `ubuntu-latest`; a walk of Settings with VoiceOver runs by hand and keeps its lines, pictures and logs.
 
 ### Changed
 
