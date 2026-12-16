@@ -45,6 +45,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: doctor
+    attributes:
+      label: Output of bin/talkover doctor
+      description: Run `bin/talkover doctor --udid <udid>` with the simulator of the walk, and paste all its lines. It changes nothing.
+      render: json
+    validations:
+      required: true
+  - type: textarea
     id: picture
     attributes:
       label: A picture, if any

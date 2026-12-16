@@ -2,6 +2,21 @@
 
 Thank you for helping. A fix, a test, a clearer sentence in the docs, or a report of something odd that VoiceOver said: all of it helps.
 
+One person looks after TalkOver, in their free time. Much of what follows is there so that your change can go in quickly, with little back and forth.
+
+## Before you start
+
+- **A new feature: open an issue first**, with the form "Feature", and wait for a yes before you write code. Then nobody spends a weekend on a pull request that cannot go in. Have a look at [ROADMAP.md](ROADMAP.md) too.
+- **A fix of a bug or of the docs** can go straight to a pull request.
+- **A question** goes to [GitHub Discussions](https://github.com/jeltehomminga/talkover/discussions), not to an issue.
+- **Something does not work?** Run `bin/talkover doctor --udid <udid>` first. It checks macOS, Xcode, the simulator and VoiceOver, says how to fix what fails, and changes nothing. The bug forms ask for its output.
+
+## Good first issues
+
+Issues with the label [`good first issue`](https://github.com/jeltehomminga/talkover/labels/good%20first%20issue) are small and clear, and say where to start. Issues with [`help wanted`](https://github.com/jeltehomminga/talkover/labels/help%20wanted) are larger, and a pull request for them is welcome too.
+
+Write on the issue that you take it, so that nobody else starts on it. If you stop, say so there, and someone else can take it over. Ask on the issue when something is not clear.
+
 ## Build and test
 
 You need macOS with Xcode 27.2. The checks need no simulator:
@@ -53,6 +68,13 @@ The docs are for everyone, also for people who use a screen reader:
 ## What CI checks
 
 GitHub checks every pull request and every push to `main` ([`ci.yml`](.github/workflows/ci.yml)): the runner builds with Xcode 27.2, `ios/test-run.sh` passes, and the docs site builds, its recorded walks fit the schema, and axe finds no problems on its pages. A pull request is merged only when these checks are green. A real walk of Settings with VoiceOver runs only when a maintainer starts it by hand.
+
+## What happens to your pull request
+
+- Within an hour it gets labels for the folders it changes: `runner`, `docs`, `schema` or `ci`.
+- [Gemini Code Assist](https://github.com/apps/gemini-code-assist) reviews it, by the rules in [`.gemini/styleguide.md`](.gemini/styleguide.md): plain words, how JSON lines are written, when `schemaVersion` goes up, the shell habits, and a check for each change. Its comments are advice. Fix what helps, and answer the rest; a comment of the bot alone does not stop a merge.
+- On your first pull request, the checks may wait until a maintainer has read the change and approved them.
+- A maintainer looks at open pull requests once a week, and reviews one when CI is green and every commit is signed off. A pull request with red checks waits until they are green.
 
 ## Pull requests
 

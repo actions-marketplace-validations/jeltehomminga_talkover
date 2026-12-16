@@ -1,6 +1,6 @@
-# The labels that the issue forms in ISSUE_TEMPLATE/ set: name, color and description.
-# No tool reads this file yet. Its form is the one crazy-max/ghaction-github-labeler reads;
-# wiring that up is for CI later. Until then, make these labels by hand on the repo's Labels page.
+# Every label that the issue forms and the files in .github/ use: name, color and description.
+# No tool reads this file. Make these labels on the repo's Labels page, or with
+# `gh label create <name> --color <color without #> --description <text> --force`.
 
 - name: "bug"
   color: "#d73a4a"
@@ -14,3 +14,30 @@
 - name: "needs-triage"
   color: "#ededed"
   description: "Not looked at yet"
+- name: "needs-info"
+  color: "#fbca04"
+  description: "Waits for an answer from the person who opened it"
+- name: "good first issue"
+  color: "#7057ff"
+  description: "A small, clear task for a first contribution"
+- name: "help wanted"
+  color: "#008672"
+  description: "A pull request for this is welcome"
+- name: "runner"
+  color: "#1d76db"
+  description: "Changes the runner or run.sh, in ios/"
+- name: "docs"
+  color: "#0075ca"
+  description: "Changes the docs site, in docs/"
+- name: "schema"
+  color: "#c5def5"
+  description: "Changes a JSON Schema, in schema/"
+- name: "ci"
+  color: "#bfd4f2"
+  description: "Changes a workflow or another file in .github/"
+- name: "stale"
+  color: "#cfd3d7"
+  description: "Waited 14 days for information; closes itself 7 days later"
+- name: "dependencies"
+  color: "#0366d6"
+  description: "Updates a dependency; opened by Dependabot"

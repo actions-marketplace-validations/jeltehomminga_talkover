@@ -1,0 +1,11 @@
+# Gemini Code Assist on GitHub: only the keys that differ from Google's defaults are here. All keys and defaults:
+# https://docs.cloud.google.com/gemini/docs/code-review/customize-repo-review
+# It does nothing until the Gemini Code Assist app is installed on this repo. Its comments are advice; a maintainer
+# decides. The rules it reviews by are in styleguide.md, next to this file.
+code_review:
+  pull_request_opened:
+    summary: true         # a short summary helps the maintainer read a pull request faster
+    include_drafts: false # a draft is not ready; review it when it is marked ready
+ignore_patterns:
+  - "docs/package-lock.json"
+  - "examples/**" # recorded walks: data, not code
