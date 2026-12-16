@@ -1,11 +1,11 @@
-# Runs Claude Code when someone with write access writes @claude in a comment on an issue or a pull request, or in
-# a review. The action checks that access itself, and skips bots and pull requests from forks: its defaults, kept
-# on purpose, because the text of an issue or a pull request can carry instructions meant for an AI.
-# It authenticates with the secret CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`); without it, a run fails.
+# Runs Claude Code when the repo's owner writes @claude in a comment on an issue or a pull request that someone
+# with write access opened. Claude reads that issue or pull request and the owner's comments, no other comments.
+# So no text from someone without write access reaches it: that text can carry instructions meant for an AI. It runs on the owner's own Claude plan, with the
+# secret CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`); without the secret, it skips every step.
 # Claude pushes only to its own branch (claude/...) or the branch of the pull request, never to main, and opens no
-# pull request: it posts a link to open one. It uses this job's token, so no GitHub App is needed, and its comments
-# come from github-actions[bot]. Security notes:
-# https://github.com/anthropics/claude-code-action/blob/main/docs/security.md
+# pull request: it posts a link to open one. It uses this job's token, so no GitHub App is needed. Its comments
+# come from github-actions[bot], and its pushes start no CI: GitHub runs no workflow for a push made with this token.
+# Security notes: https://github.com/anthropics/claude-code-action/blob/main/docs/security.md
 # Each action is pinned to a full commit SHA, with its version in the comment.
 name: Claude
 
@@ -14,43 +14,46 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
-  pull_request_review:
-    types: [submitted]
 
 permissions: {}
 
 jobs:
   claude:
-    # A first filter, so that a comment by anyone else starts no runner. The action checks write access again.
+    # Starts no runner for anyone else. The action checks write access again.
     if: >-
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')
-        && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association))
-      || (github.event_name != 'pull_request_review' && contains(github.event.comment.body, '@claude')
-        && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
+      contains(github.event.comment.body, '@claude')
+      && github.event.comment.user.login == github.repository_owner
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+        github.event.issue.author_association || github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write      # commits on Claude's own branch
       issues: write        # replies on issues
       pull-requests: write # replies on pull requests
+    env:
+      HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           # The action brings its own credentials. In a private repo it needs these to fetch a pull request.
           persist-credentials: false
-      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      - if: env.HAS_TOKEN == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          include_comments_by_actor: ${{ github.repository_owner }}
           # The defaults, written out so that an update of the action cannot change them unseen: skip pull requests
           # from forks before any checkout, and on a pull request by someone without write access, deny commands
           # that run its code and take .claude/, CLAUDE.md, AGENTS.md and .mcp.json from main.
           allow_fork_prs: "false"
           restrict_untrusted_prs: "true"
-          # A strict list: besides the action's own tools for comments and commits, only edits in the checkout
-          # and these two commands with no arguments (with arguments, git diff can read or write any file).
-          # Any other command is denied, as no one is there to approve it.
+          # A strict list. Besides the action's own tools (comments, commits, and reading files with Read, Glob,
+          # Grep and LS), only edits in the checkout and these two commands with no arguments: with arguments,
+          # git diff can read or write any file. Any other command is denied, as no one is there to approve it.
           claude_args: >-
             --permission-mode acceptEdits
             --allowedTools "Bash(git status),Bash(git diff)"

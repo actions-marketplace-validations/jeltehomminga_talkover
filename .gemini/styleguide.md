@@ -32,7 +32,7 @@ Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin,
 - `ios/test-run.sh` is bash 3.2, the one macOS ships: no `mapfile`, no `declare -A`, no `${var,,}`.
 - Only what macOS ships: zsh, bash 3.2, jq, lockf, perl. Flag a new dependency, such as a Homebrew tool or Python.
 - In zsh: `print -r --` for output, `local` for the variables of a function, and never a variable named `path` (zsh ties it to `PATH`).
-- Xcode 27.2 and iOS 27.2 only: the version is one variable at the top of `ios/run.sh`. Flag a second place that names a version.
+- Xcode 27.2 and iOS 27.2 only: the version is one variable, `version`, at the top of `ios/run.sh`. Flag a second such variable, or a version written out in the code of `ios/run.sh` or `bin/talkover`.
 - Every source file starts with the two SPDX lines of its neighbours.
 
 ## Tests

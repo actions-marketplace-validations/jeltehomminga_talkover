@@ -34,4 +34,4 @@ jobs:
             do: any comment keeps the issue open. Without one, it closes itself in 7 days.
           close-issue-message: >-
             Closed, because the information that was asked for did not come. Thank you for the report. When
-            you have it, comment here and it can be opened again, or open a new issue.
+            you have it, open a new issue with it, and link this one.

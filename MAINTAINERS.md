@@ -12,20 +12,22 @@ To reach a maintainer, open an issue on GitHub with the form that fits best. A s
 
 | What | When | File |
 |---|---|---|
-| Labels by folder on open pull requests | every hour | [`labeler.yml`](.github/workflows/labeler.yml), [`labeler.yml`](.github/labeler.yml) |
+| Labels by folder on open pull requests | every hour | [`.github/workflows/labeler.yml`](.github/workflows/labeler.yml), [`.github/labeler.yml`](.github/labeler.yml) |
 | A reminder on issues with `needs-info`, closed 7 days later | 14 days without an answer | [`stale.yml`](.github/workflows/stale.yml) |
 | Thanks on a person's first issue | a new issue | [`greeting.yml`](.github/workflows/greeting.yml) |
-| One pull request per week for npm in `docs/`, one for GitHub Actions | weekly | [`dependabot.yml`](.github/dependabot.yml) |
+| Pull requests for npm in `docs/` and for GitHub Actions: the minor and patch updates together, each major update on its own | weekly | [`dependabot.yml`](.github/dependabot.yml) |
 | A review by Gemini Code Assist | every pull request | [`.gemini/`](.gemini/styleguide.md) |
-| Claude Code | only when a maintainer writes `@claude` | [`claude.yml`](.github/workflows/claude.yml) |
+| Claude Code | only when the owner writes `@claude` on an issue or pull request that someone with write access opened | [`claude.yml`](.github/workflows/claude.yml) |
 
-Nothing here merges, and nothing closes an issue without `needs-info` or any pull request. The labels these files use are in [`labels.yml`](.github/labels.yml).
+Nothing here merges. Nothing closes an issue without `needs-info`, or a person's pull request. The labels these files use are in [`labels.yml`](.github/labels.yml).
+
+In a public repo, GitHub turns scheduled workflows off after 60 days without activity. If labels stop coming, turn Labeler and Stale on again in the **Actions** tab.
 
 ## Triage, once a week, 30 minutes
 
 1. **New issues** (10 minutes): [`is:issue is:open label:needs-triage`](https://github.com/jeltehomminga/talkover/issues?q=is%3Aissue+is%3Aopen+label%3Aneeds-triage). For each, take `needs-triage` away and do one of these: keep it with `bug`, `feature` or `voiceover-output`; add `needs-info` and the reply "Missing doctor output" or a question of your own; move a question to Discussions with "A question for Discussions"; or close it with "Out of scope".
-2. **Answers** (5 minutes): [`is:issue is:open label:needs-info sort:updated-desc`](https://github.com/jeltehomminga/talkover/issues?q=is%3Aissue+is%3Aopen+label%3Aneeds-info+sort%3Aupdated-desc). Where the answer came, take `needs-info` away. An answer after the reminder brings the issue back to `needs-triage` by itself.
-3. **Pull requests** (10 minutes): [`is:pr is:open`](https://github.com/jeltehomminga/talkover/pulls?q=is%3Apr+is%3Aopen). Review only green ones with every commit signed off; a missing sign-off gets "Needs a sign-off", red checks get no review yet. Read Gemini's comments as advice. Merge with "Thanks, merged", and add a line under `[Unreleased]` in `CHANGELOG.md` if the pull request did not.
+2. **Answers** (5 minutes): [`is:issue is:open label:needs-info sort:updated-desc`](https://github.com/jeltehomminga/talkover/issues?q=is%3Aissue+is%3Aopen+label%3Aneeds-info+sort%3Aupdated-desc). Where the answer came, take `needs-info` away, and `stale` if it has it. An answer after the reminder brings the issue back to `needs-triage` by itself.
+3. **Pull requests** (10 minutes): [`is:pr is:open`](https://github.com/jeltehomminga/talkover/pulls?q=is%3Apr+is%3Aopen). A first-time contributor's pull request waits at "Approve workflows to run": read its diff, `.github/` first, then approve the runs. Review only green ones with every commit signed off (look at the commits: no tool checks the sign-off); a missing sign-off gets "Needs a sign-off", red checks get no review yet. Read Gemini's comments as advice. Merge with "Thanks, merged", and add a line under `[Unreleased]` in `CHANGELOG.md` if the pull request did not. A branch of Claude's: its pushes start no CI, so close and reopen the pull request to run the checks; its commits have no sign-off, so merge it with **Squash and merge** and add your own `Signed-off-by:` line to the message.
 4. **Dependabot** (3 minutes): [`is:pr is:open label:dependencies`](https://github.com/jeltehomminga/talkover/pulls?q=is%3Apr+is%3Aopen+label%3Adependencies). Green: merge. Red: look at what broke, or close it and wait for the next week.
 5. **One good first issue** (2 minutes): when there are fewer than three open, label a small, clear issue `good first issue`, with the file to start in and how to check the change.
 
@@ -35,7 +37,7 @@ Save these once under GitHub's **Settings**, **Saved replies**; then they are on
 
 **Missing doctor output**
 
-> Thank you for the report. To find out where this comes from, I need the output of `bin/talkover doctor --udid <udid>`, run with the simulator you used. Please paste all its lines here, with private data removed. Until then this issue has the label `needs-info`; without an answer it closes itself after three weeks, and it can be opened again at any time.
+> Thank you for the report. To find out where this comes from, I need the output of `bin/talkover doctor --udid <udid>`, run with the simulator you used. Please paste all its lines here, with private data removed. Until then this issue has the label `needs-info`; without an answer it closes itself after three weeks. You can open a new issue with the output at any time.
 
 **A question for Discussions**
 
