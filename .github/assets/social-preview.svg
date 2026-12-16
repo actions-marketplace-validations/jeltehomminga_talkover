@@ -1,0 +1,29 @@
+<!-- SPDX-FileCopyrightText: 2026 The TalkOver contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="talkover-social-title">
+  <title id="talkover-social-title">TalkOver logo: VoiceOver's ring around three sound bars. TalkOver: walks an iOS app in the Simulator with real VoiceOver and writes down what it says, as JSON lines. By Jelte Homminga.</title>
+  <defs>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 .5H.5V44" fill="none" stroke="#efede7"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="640" fill="#faf9f6"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <svg x="164" y="192" width="256" height="256" viewBox="0 0 32 32">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="none" stroke="#065563" stroke-width="4"/>
+    <g fill="#065563">
+      <rect x="8" y="12" width="4" height="8" rx="2"/>
+      <rect x="14" y="8" width="4" height="16" rx="2"/>
+      <rect x="20" y="10" width="4" height="12" rx="2"/>
+    </g>
+  </svg>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace">
+    <text x="484" y="240" font-size="88" font-weight="700" fill="#1c1b19">TalkOver</text>
+    <text font-size="30" fill="#1c1b19">
+      <tspan x="484" y="306">Walks an iOS app in the Simulator</tspan>
+      <tspan x="484" y="348">with real VoiceOver and writes down</tspan>
+      <tspan x="484" y="390">what it says, as JSON lines.</tspan>
+    </text>
+    <text x="484" y="456" font-size="26" fill="#63605a">by Jelte Homminga</text>
+  </g>
+</svg>

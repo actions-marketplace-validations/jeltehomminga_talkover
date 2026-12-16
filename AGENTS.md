@@ -22,11 +22,12 @@ ios/test-run.sh            the checks, with fakes of xcodebuild, xcrun and the o
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
 tests/diff/                the lines test-run.sh expects of diff, also checked by check:schema
 tests/action-test.sh       the checks of lib/action.sh, with a fake talkover
+ios/TalkOver.xcodeproj     the UI-test bundle dev.talkover.runner
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
 schema/walk.schema.json    the JSON Schema of a walk's lines
 schema/diff.schema.json    the JSON Schema of the lines of talkover diff
 docs/src/content/docs/     the pages of the site (Astro Starlight)
-examples/settings/         a recorded walk of Apple's Settings app
+examples/settings/         a recorded walk of Apple's Settings app, as text and as sound
 skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
 .claude-plugin/            the Claude Code plugin and marketplace that carry the skill
 .github/workflows/         CI, the site, and release.yml: a GitHub Release from a pushed tag v*.*.*

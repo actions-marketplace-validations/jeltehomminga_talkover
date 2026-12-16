@@ -23,7 +23,13 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'TalkOver',
-      components: { Search: './src/components/Search.astro', MarkdownContent: './src/components/MarkdownContent.astro' },
+      // alt is empty because the site name stays next to the logo, as text.
+      logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg', alt: '' },
+      components: {
+        Search: './src/components/Search.astro',
+        MarkdownContent: './src/components/MarkdownContent.astro',
+        Footer: './src/components/Footer.astro',
+      },
       plugins: [starlightLlmsTxt()], // llms.txt, llms-full.txt and llms-small.txt, for AI agents
       // Wrapped code needs no sideways scrolling, which a keyboard cannot reach in a plain <pre>.
       expressiveCode: { defaultProps: { wrap: true } },

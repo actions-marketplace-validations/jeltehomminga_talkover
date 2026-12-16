@@ -15,7 +15,7 @@ TalkOver is young. This page says plainly what it cannot do, what has not been t
 
 ## While it runs
 
-- **VoiceOver speaks aloud** during a walk.
+- **VoiceOver speaks aloud** during a walk. With the Mac's sound muted you hear nothing, and the walk gives the same text.
 - **One run per simulator.** A second run on the same simulator waits up to 5 seconds, then is refused. Runs on two simulators at the same time work.
 - **Nothing else may drive the simulator.** Run no other UI test on it during a run, and no tool that can restart `testmanagerd`, such as `axe describe-ui`.
 - **Keep the caller alive.** A run stops when the process that started `run.sh` ends.
@@ -45,9 +45,9 @@ VoiceOver is off after every command, also when it was on before. What stays:
 - the app `dev.talkover.runner.xctrunner` on the simulator;
 - the log of xcodebuild, in a temp folder whose path is on stderr;
 - an empty lock file per simulator, in the folder that `getconf DARWIN_USER_CACHE_DIR` names;
-- the build of the runner: in a clone in `ios/build/`, which is not in git; in an install (Homebrew, `install.sh`) in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each install, about 60 MB;
+- the build of the runner: in a clone in `ios/build/`, which is not in git; in an install (Homebrew, `install.sh`) in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each install, about 60 MB; delete the folder of a version you removed;
 - with `--pictures`, the pictures;
 - after an audit, two models of Apple on the simulator, 42 MB;
 - after a turn, the simulator stays turned.
 
-After a `kill -9` of `run.sh`, the rest of its temp folder stays as well. And when the runner or xcodebuild ends together with that `kill -9`, VoiceOver stays on. The next walk turns it off and on again before it starts.
+After a `kill -9` of `run.sh`, the rest of its temp folder stays as well, with `out.jsonl`, which holds the lines. And when the runner or xcodebuild ends together with that `kill -9`, VoiceOver stays on. The next walk turns it off and on again before it starts.
