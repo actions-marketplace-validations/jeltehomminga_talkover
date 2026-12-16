@@ -68,12 +68,18 @@ check_simulator() {
 
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 
+# Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
+# Homebrew, install.sh) may not be writable for this user, and an upgrade replaces it: it builds in the user's
+# cache, one folder per install, named after the install's path.
+build=${0:A:h}/build
+[[ -e ${0:A:h:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "${0:A:h}")
+
 # In the folder of this script. Only the sources: the first build of a checkout adds folders to
 # TalkOver.xcodeproj, and Xcode keeps user data there.
 needs_build() {
-  product=(build/Build/Products/*.xctestrun(N))
-  [[ $#product -ne 1 || ! -e build/.built ||
-    -n $(find TalkOver.xcodeproj/{project.pbxproj,xcshareddata} TalkOverRunner -newer build/.built -print) ]]
+  product=("$build"/Build/Products/*.xctestrun(N))
+  [[ $#product -ne 1 || ! -e $build/.built ||
+    -n $(find TalkOver.xcodeproj/{project.pbxproj,xcshareddata} TalkOverRunner -newer "$build/.built" -print) ]]
 }
 
 voiceover_on() {
@@ -144,8 +150,8 @@ doctor() {
   fi
 
   cd "${0:A:h}" || exit 1
-  found="Built, and newer than its sources."
-  needs_build && found="Not built for these sources: the next run builds it first, which takes 5 to 10 seconds."
+  found="Built in $build, and newer than its sources."
+  needs_build && found="Not built for these sources: the next run builds it in $build first, which takes 5 to 10 seconds."
   report runner 0 "$found"
   found=$(osascript -e 'output muted of (get volume settings)' 2> /dev/null)
   case $found in
@@ -245,25 +251,25 @@ run=$(mktemp -d) || exit 1
 log=$run/xcodebuild.log
 say "Output of xcodebuild: $log"
 
-mkdir -p build
-exec 8> build/.lock || exit 1
+mkdir -p "$build" || fail "The folder for the build cannot be made: $build"
+exec 8> "$build/.lock" || exit 1
 lockf -s 8
 if needs_build; then
-  say "Building the runner first."
-  rm -f build/.built $product
-  : > build/.started # becomes the stamp: an edit during the build has to count as newer
+  say "Building the runner first, in $build."
+  rm -f "$build/.built" $product
+  : > "$build/.started" # becomes the stamp: an edit during the build has to count as newer
   # xcodebuild gets no locks: a build can leave services behind that would hold them. The subshell keeps
   # the lock for the build until xcodebuild is done, also when this script is killed.
   if ! (
     xcodebuild build-for-testing -project TalkOver.xcodeproj -scheme TalkOverRunner \
-      -destination 'generic/platform=iOS Simulator' -derivedDataPath build < /dev/null >> "$log" 2>&1 8>&-
+      -destination 'generic/platform=iOS Simulator' -derivedDataPath "$build" < /dev/null >> "$log" 2>&1 8>&-
     exit $?
   ) 9>&-; then
     fail "The build failed. The whole output is in $log"$'\n'"$(grep 'error:' "$log")"
   fi
-  mv build/.started build/.built
+  mv "$build/.started" "$build/.built"
 fi
-cp -cR build/Build/Products "$run/" # a copy, because another run may build again during this run
+cp -cR "$build/Build/Products" "$run/" # a copy, because another run may build again during this run
 exec 8>&-
 product=("$run"/Products/*.xctestrun(N))
 
