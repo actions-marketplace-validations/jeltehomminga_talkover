@@ -18,6 +18,7 @@ To reach a maintainer, open an issue on GitHub with the form that fits best. A s
 | Pull requests for npm in `docs/` and for GitHub Actions: the minor and patch updates together, each major update on its own | weekly | [`dependabot.yml`](.github/dependabot.yml) |
 | A review by Gemini Code Assist | every pull request | [`.gemini/`](.gemini/styleguide.md) |
 | Claude Code | only when the owner writes `@claude` on an issue or pull request that someone with write access opened | [`claude.yml`](.github/workflows/claude.yml) |
+| The docs site on GitHub Pages, built again | a push to `main` that changes `docs/`, or by hand | [`pages.yml`](.github/workflows/pages.yml) |
 
 Nothing here merges. Nothing closes an issue without `needs-info`, or a person's pull request. The labels these files use are in [`labels.yml`](.github/labels.yml).
 

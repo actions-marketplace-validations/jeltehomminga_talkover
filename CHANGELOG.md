@@ -41,6 +41,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - The AI agent recipe points to the skill, and its example lines have `schemaVersion`, as the real lines do.
 - The walk of Settings in `examples/settings/` and on the site was walked again, first with `schemaVersion`, then with `--pause 7` for the recording: the same 13 texts each time.
 - The site reads well with VoiceOver in Safari on the iPhone: the home page's list of the Settings walk is read item by item, and the table of contents no longer makes VoiceOver say "Current item" in place of a text. `npm run check:a11y` checks every page in five settings (light, dark, 375 px, 200 % zoom, reduced motion) and also fails on a page wider than its window, a missing picture of a `srcset`, or `aria-current` in the table of contents. A table that scrolls sideways has a tab stop.
+- The docs site is built and deployed again on every push to `main` that changes `docs/`, not only when started by hand.
 
 ## [0.6.0] - 2026-12-15
 

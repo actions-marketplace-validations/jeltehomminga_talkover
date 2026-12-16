@@ -1,10 +1,14 @@
-# Builds the docs site in docs/ and deploys it to GitHub Pages.
-# It runs only when started by hand (workflow_dispatch). Before the first run, the owner turns
-# Pages on in the repo's settings, with "GitHub Actions" as the source. A `push` trigger can be
-# added later. Each action is pinned to a full commit SHA, with its version in the comment.
+# Builds the docs site in docs/ and deploys it to GitHub Pages: on a push to main that changes the
+# site, and when started by hand (workflow_dispatch). Pages is on in the repo's settings, with
+# "GitHub Actions" as the source. Each action is pinned to a full commit SHA, with its version in the comment.
 name: Docs site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
