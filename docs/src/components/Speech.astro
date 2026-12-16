@@ -9,10 +9,8 @@ interface Line {
 interface Props {
   lines: Line[];
   id: string;
-  // A URL with the base in it, such as one from `import walk from '../assets/walk.m4a?url'`.
-  audio?: string;
 }
-const { lines, id, audio } = Astro.props;
+const { lines, id } = Astro.props;
 // A stay line with new words is a second element with the same frame; one without speech is not.
 const stops: Line[] = [];
 for (const line of lines) {
@@ -33,11 +31,3 @@ for (const line of lines) {
     ))
   }
 </ol>
-{
-  audio && (
-    <p>
-      <audio controls preload="none" src={audio} aria-label="Recording of what VoiceOver said" />
-      <a href={`#${id}`}>What VoiceOver said, as text</a>
-    </p>
-  )
-}

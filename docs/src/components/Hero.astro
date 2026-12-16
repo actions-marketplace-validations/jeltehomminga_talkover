@@ -1,0 +1,21 @@
+---
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+import Default from '@astrojs/starlight/components/Hero.astro';
+// ?url keeps the GIF out of Astro's image pipeline, which would not keep it animated.
+import walk from '../assets/walk.gif?url';
+import still from '../assets/walk-still.png?url';
+
+// Starlight's hero takes an image file or HTML, not a <picture>; its route data is a copy for each page.
+const { hero } = Astro.locals.starlightRoute.entry.data;
+if (hero && !hero.image) {
+  const alt =
+    "VoiceOver's ring on a row of Apple's Settings app. The caption bar at the bottom shows what VoiceOver says there, such as Accessibility, Button.";
+  hero.image = {
+    alt,
+    html: `<picture><source srcset="${still}" media="(prefers-reduced-motion: reduce)"><img src="${walk}" width="640" height="956" alt="${alt}"></picture>`,
+  };
+}
+---
+
+<Default {...Astro.props} />

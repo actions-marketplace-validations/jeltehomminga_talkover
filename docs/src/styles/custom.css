@@ -1,0 +1,84 @@
+/* SPDX-FileCopyrightText: 2026 The TalkOver contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The logo's teal as the accent: #7cc0ca on dark, #065563 on light. Every text pair keeps 4.5:1 or more. */
+:root {
+  --sl-color-accent-low: #103a41;
+  --sl-color-accent: #2e8f9e;
+  --sl-color-accent-high: #7cc0ca;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d9eef2;
+  --sl-color-accent: #065563;
+  --sl-color-accent-high: #043a43;
+}
+
+/* At 400 % zoom the install tabs no longer fit on one line; a second line beats a strip that scrolls. */
+starlight-tabs [role='tablist'] {
+  flex-wrap: wrap;
+}
+
+.card-grid .card {
+  --sl-card-border: var(--sl-color-accent);
+  --sl-card-bg: var(--sl-color-accent-low);
+}
+
+/* The hero's walk comes after the title and the actions, also on a phone. */
+.hero > .hero-html {
+  order: 2;
+}
+.hero-html picture {
+  width: 100%;
+}
+.hero-html img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 1rem;
+}
+@media (min-width: 50rem) {
+  .hero > .hero-html {
+    width: min(100%, 20rem);
+  }
+}
+
+/* The home page: lines no longer than about 70 characters, and room between the parts. */
+:root[data-has-hero] .sl-markdown-content > * {
+  max-width: 70ch;
+}
+:root[data-has-hero] .sl-markdown-content > :is(.card-grid, .hear-it) {
+  max-width: 60rem;
+}
+:root[data-has-hero] .sl-markdown-content > .sl-heading-wrapper.level-h2 {
+  margin-top: 3.5rem;
+}
+
+/* The clip and the list of stops: side by side on a wide screen, one under the other on a phone. */
+.hear-it {
+  display: grid;
+  gap: 1.5rem;
+}
+.hear-it > * {
+  margin: 0;
+}
+.hear-it video {
+  display: block;
+  max-width: 100%;
+  /* The rem floor lets the clip and its captions grow with zoom, where 75vh alone shrinks them. */
+  max-height: max(75vh, 24rem);
+  width: auto;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 1rem;
+}
+@media (min-width: 50rem) {
+  .hear-it {
+    grid-template-columns: 18rem 1fr;
+    align-items: start;
+  }
+  .hear-it video {
+    width: 100%;
+    max-height: none;
+  }
+}

@@ -24,7 +24,7 @@ Each of these tools goes its own way with screen readers in tests, and each does
 - **Cut texts are marked.** VoiceOver sometimes cuts a text at 64 characters. Every text of exactly that length gets `"possiblyTruncated":true`.
 - **Nothing else to install.** Xcode, and `zsh`, `jq`, `lockf` and `perl`, which come with macOS.
 - **Made to run without a person watching.** `doctor` says what is missing and changes nothing. A lock per simulator keeps two runs apart. A stop ends a walk cleanly, and VoiceOver is off after every run.
-- **You can listen along.** `--pause` lets VoiceOver finish each stop, and the README has a recording of a walk of Settings.
+- **You can listen along.** `--pause` lets VoiceOver finish each stop, and the home page has [a clip of a walk of Settings](/talkover/#what-voiceover-said-in-settings) with VoiceOver's voice.
 - **Recipes** for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/), [UIKit](/talkover/recipes/uikit/), [AI agents](/talkover/recipes/ai-agent/) and [CI](/talkover/recipes/ci/), and an Agent Skill.
 - **It reports and does not judge.** It writes down what VoiceOver said. What that means for the people who use the app is for a person to decide.
 
