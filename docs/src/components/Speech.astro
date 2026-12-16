@@ -26,7 +26,8 @@ for (const line of lines) {
   {
     stops.map((stop) => (
       <li>
-        {stop.utterance ? <q>{stop.utterance}</q> : '(no speech)'}
+        {/* Quote marks as text: VoiceOver in Mobile Safari stops on a <q>'s generated mark alone. */}
+        {stop.utterance ? `“${stop.utterance}”` : '(no speech)'}
         {stop.possiblyTruncated && ' (may be cut off at 64 characters)'}
       </li>
     ))
