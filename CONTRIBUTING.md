@@ -19,7 +19,7 @@ Write on the issue that you take it, so that nobody else starts on it. If you st
 
 ## Build and test
 
-You need macOS with Xcode 27.2. The checks need no simulator:
+You need macOS with Xcode 27.2 or later. The checks need no simulator:
 
 ```sh
 ios/test-run.sh
@@ -27,7 +27,7 @@ ios/test-run.sh
 
 It takes under a minute. It checks how the ring and the end of a walk are found, on drawn pictures, the form of the JSON lines, and `run.sh` with fakes of Xcode's commands. Run it before every pull request, and paste its last lines into the pull request.
 
-A real walk needs a booted simulator with iOS 27.2: see the quick start in the [README](README.md#quick-start). The first run builds the runner into `ios/build/`, which is not in git.
+A real walk needs a booted simulator with iOS 27.2 or later: see the quick start in the [README](README.md#quick-start). The first run builds the runner into `ios/build/`, which is not in git.
 
 ## Sign off your commits
 
@@ -67,7 +67,7 @@ The docs are for everyone, also for people who use a screen reader:
 
 ## What CI checks
 
-GitHub checks every pull request and every push to `main` ([`ci.yml`](.github/workflows/ci.yml)): the runner builds with Xcode 27.2, `ios/test-run.sh` passes, and the docs site builds, its recorded walks fit the schema, and axe finds no problems on its pages. A pull request is merged only when these checks are green. A real walk of Settings with VoiceOver runs only when a maintainer starts it by hand.
+GitHub checks every pull request and every push to `main` ([`ci.yml`](.github/workflows/ci.yml)): the runner builds with Xcode 27.2, `ios/test-run.sh` and `tests/action-test.sh` pass, and the docs site builds, its recorded walks fit the schema, and axe finds no problems on its pages. On a pull request it also checks that every commit is signed off. A pull request is merged only when these checks are green. A real walk of Settings with VoiceOver runs only when a maintainer starts it by hand.
 
 ## What happens to your pull request
 

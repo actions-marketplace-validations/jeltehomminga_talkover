@@ -16,7 +16,7 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 
 ## Sign-off
 
-Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin, `git commit -s`). A maintainer checks the commits. Comment on it only when you can see a commit message without the line; `git rebase --signoff main` adds it.
+Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin, `git commit -s`). CI checks the commits of a pull request ("Every commit signed off" in `ci.yml`). Comment on it only when you can see a commit message without the line; `git rebase --signoff main` adds it.
 
 ## JSON lines
 
@@ -32,7 +32,7 @@ Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin,
 - `ios/test-run.sh` is bash 3.2, the one macOS ships: no `mapfile`, no `declare -A`, no `${var,,}`.
 - Only what macOS ships: zsh, bash 3.2, jq, lockf, perl. Flag a new dependency, such as a Homebrew tool or Python.
 - In zsh: `print -r --` for output, `local` for the variables of a function, and never a variable named `path` (zsh ties it to `PATH`).
-- Xcode 27.2 and iOS 27.2 only: the version is one variable, `version`, at the top of `ios/run.sh`. Flag a second such variable, or a version written out in the code of `ios/run.sh` or `bin/talkover`.
+- Xcode 27.2 or later and iOS 27.2 or later: the oldest version is one variable, `oldest`, at the top of `ios/run.sh`, and `recent` compares a version with it as numbers. Flag a second such variable, or a version written out in the code of `ios/run.sh` or `bin/talkover`.
 - Every source file starts with the two SPDX lines of its neighbours.
 
 ## Tests

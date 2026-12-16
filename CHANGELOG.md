@@ -28,6 +28,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - Ways to install, ready for the first release: `.github/workflows/release.yml` makes a GitHub Release from a pushed tag `v*.*.*` (a tarball without the site and the recording, its sha256, and the notes from this file); `packaging/homebrew/talkover.rb`, the source of the formula in the tap `jeltehomminga/homebrew-tap`; `install.sh`, which installs a release into `~/.local` without Homebrew or sudo; `RELEASING.md`, the steps of a release.
 - A GitHub Action, `action.yml`: checks the runner with `doctor`, walks, walks once more after an error, compares with a known-good walk with `talkover diff`, and writes the stops and what differs into the job summary, with the app's texts escaped. It fails when an input is wrong, when doctor or the walk fails, and when the walk differs and `fail-on-change` is `true`. TalkOver's own walk job uses it and only reports. The CI recipe has a whole workflow for an app.
 - A CI check on every pull request: each commit needs a `Signed-off-by:` line; merge commits are left out.
+- Contributing: the bug and VoiceOver forms ask for the output of `doctor`; labels by folder, a reminder and closing for issues that wait for information, a greeting on a first issue, weekly Dependabot updates, CODEOWNERS, a configuration for Gemini Code Assist and an `@claude` workflow for the owner; CONTRIBUTING and MAINTAINERS say how it all works.
 
 ### Changed
 
