@@ -470,6 +470,10 @@ talkover doctor --udid $D > "$work/out" 2> "$work/err"
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
 check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
 echo 27.2 > "$FAKE/xcode"
+touch "$runner/TalkOverRunner/VoiceOverTests.swift"
+"$runner/run.sh" doctor > "$work/out" 2> "$work/err"
+grep -q -F '"name":"runner","ok":true,"detail":"Not built for these sources' "$work/out" && ! said "find:"
+check "doctor from another folder, after a source of the built runner changed: not built, and no error of find"
 
 echo "# install.sh, and where an install builds"
 home=$work/home

@@ -14,6 +14,7 @@ trap - INT TERM HUP # during the checks and the build a signal simply ends this 
 trap '' PIPE        # a reader of stdout that went away is handled in copy
 setopt no_bg_nice   # zsh gives commands started with & a lower priority
 
+here=${0:A:h} # the folder of this script; inside a function $0 is the function's name
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
@@ -30,7 +31,7 @@ Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDI
   $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
   $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
 
-To compare two walks, without a simulator: ${0:A:h:h}/bin/talkover diff --help
+To compare two walks, without a simulator: ${here:h}/bin/talkover diff --help
 The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
 Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
@@ -83,8 +84,8 @@ lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 # Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
 # Homebrew, install.sh) may not be writable for this user, and an upgrade replaces it: it builds in the user's
 # cache, one folder per install, named after the install's path.
-build=${0:A:h}/build
-[[ -e ${0:A:h:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "${0:A:h}")
+build=$here/build
+[[ -e ${here:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "$here")
 
 # In the folder of this script. Only the sources: the first build of a checkout adds folders to
 # TalkOver.xcodeproj, and Xcode keeps user data there.
@@ -165,7 +166,7 @@ doctor() {
     report voiceover 0 "$found"
   fi
 
-  cd "${0:A:h}" || exit 1
+  cd "$here" || exit 1
   found="Built in $build, and newer than its sources."
   needs_build && found="Not built for these sources: the next run builds it in $build first, which takes 5 to 10 seconds."
   report runner 0 "$found"
@@ -256,7 +257,7 @@ exec 9> "$(lock)" || exit 1
 # Up to 5 seconds: another tool may hold the lock for a moment.
 lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turning VoiceOver off."
 
-cd "${0:A:h}" || exit 1
+cd "$here" || exit 1
 
 check_xcode || fail "$problem"$'\n'"$why"
 check_simulator || fail "$problem"$'\n'"$why"
