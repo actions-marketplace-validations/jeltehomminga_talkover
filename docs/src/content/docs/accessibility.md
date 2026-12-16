@@ -7,30 +7,39 @@ This site should work for everyone who reads it, with or without a screen reader
 
 ## What was tested
 
-- **What:** every page of the built site, the page "not found" included: 13 pages.
-- **With:** axe-core 4.14.1, through `@axe-core/playwright` 4.14.1, in Google Chrome 159, with the rules for WCAG 2.2 at levels A and AA. In this repo: `npm run check:a11y` in `docs/`.
-- **How:** the light theme, in a window of 1280 by 720 pixels.
-- **When:** 15 December 2026.
-- **Result:** no violations on any page.
-- **Left for a person:** axe could not decide the contrast of two things, so we measured their colours ourselves, in the light and the dark theme. The ⌘ key on the search button: 10.1 to 1 and 8.6 to 1. The links under "On this page": 7.0 to 1 and 5.3 to 1. WCAG asks for 4.5 to 1.
+- **What:** every page of the built site, the page "not found" included: 15 pages.
+- **With:** axe-core 4.14.1, through `@axe-core/playwright` 4.14.1, in Google Chrome 159, with the rules for WCAG 2.2 at levels A and AA. In this repo: `npm run check:a11y` in `docs/`. The same run also fails when a page is wider than its window, when a file of a page does not load (each picture of a `srcset` included), or when the table of contents uses `aria-current` (see below).
+- **How:** in five settings: the light theme in a window of 1280 by 720 pixels, the dark theme, 375 pixels wide as on a phone, zoom to 200 percent (a page laid out as 640 by 360), and reduced motion.
+- **When:** 16 December 2026.
+- **Result:** no violations on any page, in any of the five settings.
+- **Left for a person:** axe could not decide the contrast of some text, so we measured the colours ourselves, in the light and the dark theme. The ⌘ key on the search button: 10.1 to 1 and 8.6 to 1. The heading "On this page": 17.7 to 1 in both. The links under it: 7.0 to 1 and 5.3 to 1. Text in a table that scrolls: 11.7 to 1 and 10.1 to 1, and its links 5.7 to 1 and 10.6 to 1. WCAG asks for 4.5 to 1.
 
-An automated check finds only part of the problems. A page without violations can still be hard to use.
+An automated check finds only part of the problems. A page without violations can still be hard to use. So we also tested by hand, on the same day:
+
+- **The keyboard alone,** in Chrome, on the quick start, 1280 and 375 pixels wide: every link and control comes in the order of the page, each with a visible focus ring. The link "Skip to content", the search (Enter or ⌘ K opens it, Escape closes it and puts the focus back on the button), the theme switch, and on a phone the menu and "On this page" all work.
+- **Zoom to 200 percent,** every page: nothing is cut off, and no page scrolls sideways.
+- **Reduced motion:** the site has no animation. A few small changes, such as the copy button showing that it copied, take 0.2 seconds or less.
+- **VoiceOver on the iPhone,** in Safari on the iOS 27.2 simulator, with TalkOver itself: the home page and the quick start, from start to end.
 
 ## What was not tested yet
 
-- With the keyboard alone.
-- With a screen reader: VoiceOver on the Mac and on the iPhone, or another one.
-- The dark theme.
-- Zoom to 200 percent.
-- Reduced motion.
+- VoiceOver on the Mac, and other screen readers.
+- VoiceOver on the iPhone on the other pages.
+- Other browsers: Firefox, Edge, and Safari on the Mac.
+- Forced colours, such as a high contrast theme on Windows.
 
-A check of these by hand is planned.
+## Known problems
+
+- On the home page, in a window narrower than 800 pixels, there is no theme switch: Starlight's layout for a home page has no menu there. The theme then follows your system setting. Every other page has the switch in its menu.
 
 ## Choices we made
 
 - Audio never plays by itself. A recording, when a page has one, has its controls and the same words as text next to it.
 - Every picture has a text alternative.
 - Code wraps to the next line instead of scrolling sideways.
+- A table wider than the window scrolls on its own, and has a tab stop while it does, so that a keyboard can scroll it.
+- The table of contents marks its current link without `aria-current`. Each time that mark moved as the page scrolled, VoiceOver in Safari on the iPhone said "Current item" in place of the text it had reached. The mark looks the same. On a phone, the button "On this page" still says which part you are in; on a wide screen, a screen reader no longer hears which link of the list is current.
+- On the home page, the quote marks around VoiceOver's words are text. With a `<q>` element, VoiceOver in Safari on the iPhone read only the quote mark.
 - The search button shows its keyboard shortcut, Ctrl K, or ⌘ K on a Mac, and its name says the shortcut too. So what you see on the button and what a screen reader says match.
 
 ## Report a problem
