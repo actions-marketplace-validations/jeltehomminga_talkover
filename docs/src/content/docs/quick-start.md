@@ -21,6 +21,8 @@ The first run builds TalkOver's runner, which takes 5 to 8 seconds. Then you hea
 
 With the Mac's sound muted you hear nothing, and the walk gives the same text: a walk of Settings with the sound muted gave the same 13 texts, word for word.
 
+The walk moves on as soon as it has VoiceOver's text, often while VoiceOver is still speaking, so you hear each stop cut off by the next. To hear them to their end, add `--pause 2`: the walk then waits 2 seconds after each stop, before the next move. Any number of seconds from 0 to 10 works; 0 is the default. The text is the same with or without a pause, and so is `seconds` in each line, which leaves the pause out.
+
 ## When something does not work
 
 Run `bin/talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode 27.2, the iOS 27.2 runtime, the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
@@ -31,7 +33,7 @@ Every line on stdout is one JSON object. Messages, such as the path of the build
 
 ```json
 {"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
-{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.28}
+{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.29}
 {"type":"step","schemaVersion":1,"index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51}
 {"type":"step","schemaVersion":1,"index":3,"utterance":"General Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":293.33,"width":370,"height":52},"seconds":0.51}
 ```

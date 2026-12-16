@@ -33,7 +33,7 @@ Some lines of a walk of Apple's Settings app, run with `--max-moves 12 --picture
 
 ```json
 {"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
-{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.28,"picture":"001.png"}
+{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false,"ring":{"x":16,"y":119.67,"width":133,"height":40.67},"seconds":2.29,"picture":"001.png"}
 {"type":"step","schemaVersion":1,"index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true,"ring":{"x":16,"y":168,"width":370,"height":90.33},"seconds":0.51,"picture":"002.png"}
 {"type":"step","schemaVersion":1,"index":12,"utterance":"Screen Time Button","possiblyTruncated":false,"moved":null,"ring":{"x":16,"y":400,"width":370,"height":52},"seconds":0.51,"picture":"012.png"}
 {"type":"step","schemaVersion":1,"index":13,"utterance":"Passcode Button","possiblyTruncated":false,"moved":true,"ring":{"x":16,"y":487,"width":370,"height":52},"seconds":0.51,"picture":"013.png"}

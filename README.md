@@ -17,6 +17,8 @@ The first 8 stops of a walk of Apple's Settings app, as VoiceOver said them:
 
 The text of stop 2 ends inside a word. It is 64 characters long, where the text that VoiceOver gives a test is sometimes cut, so its line says `"possiblyTruncated":true`. All 13 stops, with the command and the JSON lines, are in [the Settings example](examples/settings/transcript.md).
 
+To hear them, [a recording of this walk](examples/settings/settings-walk.m4a) gives VoiceOver's voice at all 13 stops in 32 seconds, stop 2 in full; the words are above, and all 13 in the example.
+
 ## Quick start
 
 On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2:
@@ -46,7 +48,7 @@ When something does not work, run `bin/talkover doctor --udid "$UDID"` first. It
 ## Commands
 
 ```sh
-ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pictures folder]
+ios/run.sh walk  --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
 ios/run.sh audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
 ios/run.sh tree  --udid <udid> --bundle-id <id>
 ios/run.sh turn  --udid <udid> --orientation portrait|landscape
@@ -54,6 +56,8 @@ ios/run.sh doctor [--udid <udid>]
 ```
 
 `bin/talkover` takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. A walk gives what VoiceOver says. An audit runs Apple's accessibility audit, a tree dumps the accessibility tree as XCUITest sees it, a turn turns the simulator, and doctor checks whether this Mac can run them. stdout has only JSON lines, each with `"schemaVersion":1` right after its `type`; messages go to stderr. Exit 0 when the command ran to its end, also at a limit. Exit 1 when it could not run, ended with an error or was stopped. A signal during the checks or the build exits with 128 plus its number. VoiceOver is off after every command.
+
+A walk moves on as soon as it has VoiceOver's text, often while VoiceOver is still speaking. To hear each stop to its end, give `--pause 2`, and the walk waits 2 seconds after each stop (any number from 0 to 10; 0 by default). The text is the same with or without it. A long text can still be cut off by the next move, as stop 2 in the recording above.
 
 `run.sh` leaves the log of xcodebuild in a temp folder, and says its path on stderr. After a `kill -9` of `run.sh`, that folder also keeps `out.jsonl`, with the lines.
 
@@ -89,7 +93,7 @@ ios/test-run.sh            the checks without a simulator
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
 ios/TalkOver.xcodeproj     the UI-test bundle dev.talkover.runner
 ios/TalkOverRunner/        its Swift files
-examples/settings/         a walk of Apple's Settings app
+examples/settings/         a walk of Apple's Settings app, as text and as sound
 schema/walk.schema.json    the JSON Schema of a walk's lines
 docs/                      the site
 ```
