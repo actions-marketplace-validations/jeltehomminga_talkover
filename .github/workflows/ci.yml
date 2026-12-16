@@ -1,6 +1,7 @@
-# Checks every push to main and every pull request: the runner builds with Xcode 27.2, ios/test-run.sh
-# passes, and the docs site builds and passes its checks. The walk job runs only when started by hand
-# (workflow_dispatch): a real walk of Settings with VoiceOver in a simulator, kept as an artifact.
+# Checks every push to main and every pull request: the runner builds with Xcode 27.2, ios/test-run.sh and
+# tests/action-test.sh pass, and the docs site builds and passes its checks. On a pull request, every commit
+# must be signed off. The walk job runs only when started by hand (workflow_dispatch): a real walk of Settings
+# with VoiceOver in a simulator, through this repo's own action, kept as an artifact.
 # Each action is pinned to a full commit SHA, with its version in the comment.
 name: CI
 
@@ -46,6 +47,41 @@ jobs:
           xcodebuild build-for-testing -project TalkOver.xcodeproj -scheme TalkOverRunner
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build
       - run: bash ios/test-run.sh
+      - run: bash tests/action-test.sh
+
+  signoff:
+    name: Every commit signed off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The whole history, for the base branch as it is now. Only the messages are read; nothing of the pull
+      # request runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The commits that the pull request adds to the base branch. Merge commits are left out, as the DCO app
+      # does: GitHub does not say that one from "Update branch" gets a sign-off, and a merge on the base branch
+      # is not in this range. Dependabot's commits end with "Signed-off-by: dependabot[bot] <support@github.com>".
+      - name: Look for a Signed-off-by line in every commit
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=$(git log --no-merges --invert-grep -i --grep='^Signed-off-by: .' --abbrev=12 --format='  %h  %s' \
+            "origin/$BASE_REF..$HEAD_SHA" --)
+          if [[ -n $missing ]]; then
+            echo "These commits have no Signed-off-by line:"
+            echo "$missing"
+            echo "Sign them off, as CONTRIBUTING.md says: the last commit with git commit --amend -s --no-edit,"
+            echo "or all of them with git rebase --signoff $(git merge-base "origin/$BASE_REF" "$HEAD_SHA")."
+            echo "Then push with git push --force-with-lease."
+            exit 1
+          fi
+          echo "Every commit is signed off."
 
   docs:
     name: Docs
@@ -74,16 +110,45 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: xcode-27
     timeout-minutes: 30
-    # Whether VoiceOver starts and speaks on a hosted runner is not known yet: this job finds out.
+    # A walk on a new runner can still break off twice, and Settings there can differ from the recorded walk.
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: sudo xcode-select -s /Applications/Xcode_27.2.app
-      # Shorter than the job, so that the upload below still runs when the walk hangs.
-      - run: bash .github/scripts/ci-walk.sh walk
+      # The runner is thrown away after the job, and the simulator with it.
+      - name: Make and boot an iPhone simulator with iOS 27.2, and open Settings
+        id: simulator
+        run: |
+          udid=$(xcrun simctl create talkover-ci com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro \
+            com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl launch "$udid" com.apple.Preferences
+      # Shorter than the job, so that the steps below still run when the walk hangs.
+      - uses: ./
         timeout-minutes: 20
+        with:
+          udid: ${{ steps.simulator.outputs.udid }}
+          bundle-id: com.apple.Preferences
+          max-moves: 12
+          pictures: true
+          # Only reported: a new machine shows one row more ("Optimizing Search and Siri", while iOS still
+          # indexes), and moved differs after a scroll.
+          baseline: examples/settings/lines.jsonl
+          fail-on-change: false
+          folder: walk
+      - name: Keep the Mac's audio devices and the simulator's log of VoiceOver, speech and accessibility
+        if: always() && steps.simulator.outputs.udid != ''
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          mkdir -p walk
+          system_profiler SPAudioDataType > walk/audio.txt 2>&1
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate \
+            'process CONTAINS[c] "VoiceOver" OR process == "testmanagerd" OR subsystem CONTAINS[c] "accessibility" OR subsystem CONTAINS[c] "speech" OR subsystem CONTAINS[c] "tts"' \
+            > walk/simulator.log 2>&1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -1,0 +1,72 @@
+# A composite action: doctor, a walk with real VoiceOver, and talkover diff against a baseline, with a job summary.
+# The workflow that uses it boots a simulator with iOS 27.2, installs the app and opens it on the screen to walk:
+# docs/src/content/docs/recipes/ci.md shows how. The steps are in lib/action.sh, which tests/action-test.sh checks.
+# The inputs reach the script through env:, never inside run:, so that no value can become shell code.
+name: TalkOver walk
+description: Walks an iOS app in the Simulator with real VoiceOver, and compares what it said with an earlier walk.
+
+inputs:
+  udid:
+    description: The UDID of a booted simulator with iOS 27.2, with the app open on the screen to walk.
+    required: true
+  bundle-id:
+    description: The bundle ID of the app.
+    required: true
+  max-moves:
+    description: The walk stops after this many moves forward.
+    default: "200"
+  pause:
+    description: Seconds to wait at each stop, from 0 to 10, so that a person can listen to the recording.
+    default: "0"
+  pictures:
+    description: "true: keep a screenshot of each stop, in pictures/ in the folder."
+    default: "false"
+  baseline:
+    description: The lines of a known-good walk, a file in the repo. When given, talkover diff compares the walk with it.
+    default: ""
+  fail-on-change:
+    description: "true: fail when the walk differs from the baseline. false: only report it."
+    default: "true"
+  folder:
+    description: Where the files of the walk go, for an upload-artifact step after this one.
+    default: talkover-walk
+
+outputs:
+  lines:
+    description: >-
+      The path of the walk's JSON lines; of the second walk when the first ended in an error. The second walk
+      starts on the screen as the first left it: the action does not start the app.
+    value: ${{ steps.walk.outputs.lines }}
+  result:
+    description: >-
+      same or different after a comparison with the baseline; error when an input is wrong or doctor, the walk or
+      the comparison failed; empty when the walk ran and there is no baseline.
+    value: ${{ steps.walk.outputs.result }}
+  added:
+    description: The number of stops that only the walk has, not the baseline.
+    value: ${{ steps.walk.outputs.added }}
+  removed:
+    description: The number of stops that only the baseline has.
+    value: ${{ steps.walk.outputs.removed }}
+  changed:
+    description: The number of stops that both have, with other words, possiblyTruncated or moved.
+    value: ${{ steps.walk.outputs.changed }}
+  unchanged:
+    description: The number of stops that are the same in both.
+    value: ${{ steps.walk.outputs.unchanged }}
+
+runs:
+  using: composite
+  steps:
+    - id: walk
+      shell: bash
+      env:
+        INPUT_UDID: ${{ inputs.udid }}
+        INPUT_BUNDLE_ID: ${{ inputs.bundle-id }}
+        INPUT_MAX_MOVES: ${{ inputs.max-moves }}
+        INPUT_PAUSE: ${{ inputs.pause }}
+        INPUT_PICTURES: ${{ inputs.pictures }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_FAIL_ON_CHANGE: ${{ inputs.fail-on-change }}
+        INPUT_FOLDER: ${{ inputs.folder }}
+      run: bash "$GITHUB_ACTION_PATH/lib/action.sh"

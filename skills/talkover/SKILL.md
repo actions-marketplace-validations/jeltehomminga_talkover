@@ -88,6 +88,8 @@ Every line and field: `docs/src/content/docs/json-output.md` in the clone, and t
 
 `talkover diff <before.jsonl> <after.jsonl>` compares the stops of two walks, for instance before and after a change to the app. It needs no simulator. It compares `utterance`, `possiblyTruncated` and `moved`, lines the stops up by their texts, and prints an `added`, `removed` or `changed` line (with `before` and `after`) for each stop that differs, then `same` or `different` with the counts. `--ring` compares the ring too. Exit 0 the same, 1 different, 2 a file that cannot be read or holds no walk. Walk both times on the same screen with the same `--max-moves`. Report what differs; whether it is better is for the user to judge.
 
+In GitHub Actions, TalkOver's repo is also an action that walks and compares with a known-good walk in one step: `docs/src/content/docs/recipes/ci.md` in the clone has a whole workflow.
+
 ## Cautions
 
 - One run per simulator at a time. A second run on it waits up to 5 seconds, then exits 1. Walk only a simulator the user gave you; runs on two simulators at once work.
