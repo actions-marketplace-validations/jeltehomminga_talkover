@@ -5,6 +5,17 @@ description: Let an AI agent with a shell run a VoiceOver walk and read the JSON
 
 An agent that can run shell commands can run TalkOver itself and read what VoiceOver said. This page is what the agent needs to know.
 
+## The Agent Skill
+
+TalkOver comes with an [Agent Skill](https://agentskills.io), `skills/talkover/SKILL.md` in the repo, which tells an agent what this page says, and also when TalkOver fits and to run `doctor` first. In Claude Code, add the repo as a plugin marketplace and install the plugin:
+
+```
+/plugin marketplace add jeltehomminga/talkover
+/plugin install talkover@talkover
+```
+
+The plugin also puts the `talkover` command on the agent's PATH. Other agents that read Agent Skills can use the folder `skills/talkover/` from a clone. `bin/talkover --help` prints every command, three examples and the exit codes.
+
 ## Run the walk
 
 The app runs on a booted simulator with iOS 27.2, on the screen to read. The [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/) recipes show how to get there. TalkOver brings the app to the front and does not restart it. From a clone of TalkOver:
@@ -34,7 +45,7 @@ jq -c 'select(.type == "end")' walk.jsonl
 For the walk of Apple's Settings app, it prints:
 
 ```json
-{"type":"end","reason":"limit","steps":13}
+{"type":"end","schemaVersion":1,"reason":"limit","steps":13}
 ```
 
 | `reason` | What it means |
@@ -66,9 +77,9 @@ jq -c 'del(.ring, .seconds, .picture)' walk.jsonl
 The first three lines for the Settings walk:
 
 ```json
-{"type":"start","runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
-{"type":"step","index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false}
-{"type":"step","index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true}
+{"type":"start","schemaVersion":1,"runner":"0.6.0","xcode":"27.2","ios":"27.2","bundleId":"com.apple.Preferences"}
+{"type":"step","schemaVersion":1,"index":1,"utterance":"Settings Heading","possiblyTruncated":false,"moved":false}
+{"type":"step","schemaVersion":1,"index":2,"utterance":"Apple Account , Sign in to access your iCloud data, the App Stor","possiblyTruncated":true,"moved":true}
 ```
 
 ## One run per simulator

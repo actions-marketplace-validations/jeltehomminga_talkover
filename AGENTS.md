@@ -1,0 +1,39 @@
+# AGENTS.md
+
+TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as JSON lines. This file is for agents that change TalkOver itself. To use TalkOver, read `skills/talkover/SKILL.md` and `bin/talkover --help`.
+
+## Commands
+
+- `ios/test-run.sh`: the checks, without a simulator, in under a minute. Run it before every commit. It exits 0 when every check says `ok`; a `FAIL` line shows the stderr of what failed.
+- `bin/talkover doctor`: whether this Mac can run a real walk. It changes nothing.
+- The site, in `docs/`, with the Node version of `docs/.node-version`: `npm ci`, `npm run build`, `npm run check:a11y`, `npm run check:schema`.
+- A real walk needs a booted simulator with iOS 27.2, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name.
+
+## Layout
+
+```
+bin/talkover               the command; hands everything to ios/run.sh
+ios/run.sh                 walk, audit, tree, turn, doctor and --help (zsh)
+ios/test-run.sh            the checks, with fakes of xcodebuild, xcrun and the others (bash)
+ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
+ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
+schema/walk.schema.json    the JSON Schema of a walk's lines
+docs/src/content/docs/     the pages of the site (Astro Starlight)
+examples/settings/         a recorded walk of Apple's Settings app
+skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
+.claude-plugin/            the Claude Code plugin and marketplace that carry the skill
+```
+
+## Rules
+
+- `run.sh` is zsh on purpose: bash cannot trap a signal that was ignored at its start. Use only what macOS ships (zsh, bash 3.2, jq, lockf, perl). Add no dependencies.
+- stdout carries only JSON lines, except the text of `--help`; every message goes to stderr.
+- Every line starts with `type`, then `schemaVersion`, then its fields in the order of `json-output.md`. Raise `schemaVersion` when a field is renamed or removed, or changes its type or meaning; a new field does not raise it.
+- A change to the lines also changes `schema/walk.schema.json` and `docs/src/content/docs/json-output.md`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
+- Xcode 27.2 and iOS 27.2 only. The version is one variable at the top of `ios/run.sh`.
+- Android TalkBack is on the roadmap, for later, with the same JSON lines. Where a name or a field can be neutral, keep it free of iOS.
+- Every source file starts with the two SPDX lines of its neighbours.
+- Sign off every commit: `git commit -s` (see `CONTRIBUTING.md`).
+- TalkOver reports and does not judge. No text may say that an app "is accessible" or "conforms".
+- Docs: alt text on every picture, real headings, links that say where they go, plain words.
+- No private data from a real app in examples, tests or issues: names, labels, screenshots.

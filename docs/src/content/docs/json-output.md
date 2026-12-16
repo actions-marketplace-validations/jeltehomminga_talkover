@@ -209,8 +209,8 @@ Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed 
 
 | Code | When |
 |---|---|
-| `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"` |
-| `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off |
+| `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
+| `1` | It could not start: a wrong option, another Xcode than 27.2, a simulator that is not booted or has no iOS 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 ## stderr

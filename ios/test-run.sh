@@ -236,6 +236,14 @@ refused "$C has iOS 27.0" walk --udid $C --bundle-id x
 echo 27.0 > "$FAKE/xcode"
 refused "needs Xcode 27.2. xcodebuild -version says: Xcode 27.0" walk --udid $A --bundle-id x
 echo 27.2 > "$FAKE/xcode"
+for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
+  $asked > "$work/out" 2> "$work/err"
+  [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
+    $(grep -c -E '^  (0|1|128\+n) ' "$work/out") == 3 ]] && grep -q "^Usage:" "$work/out" &&
+    grep -q -F -- 'doctor --udid "$UDID"' "$work/out"
+  check "${asked##*/}: the usage, three examples and the exit codes on stdout, exit 0"
+done
+refused "run.sh --help gives examples and the exit codes"
 [[ ! -s $FAKE/pids ]]
 check "a refusal builds and starts nothing"
 

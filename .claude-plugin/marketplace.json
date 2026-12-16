@@ -1,0 +1,15 @@
+{
+  "name": "talkover",
+  "description": "TalkOver's own marketplace, with the TalkOver plugin and its Agent Skill.",
+  "owner": {
+    "name": "Jelte Homminga",
+    "url": "https://github.com/jeltehomminga"
+  },
+  "plugins": [
+    {
+      "name": "talkover",
+      "source": "./",
+      "description": "An Agent Skill for TalkOver: walk an iOS app in the iOS Simulator with real VoiceOver and read what it said at each stop, as JSON lines."
+    }
+  ]
+}
