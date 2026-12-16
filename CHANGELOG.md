@@ -10,6 +10,10 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 - `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
 
+### Changed
+
+- Docs home page: the walk animation in the hero (a still frame with reduced motion), a GitHub link in the header and the hero, the logo's teal as the site's colour, four cards, install in tabs, and the walk of Settings as a 32-second clip with VoiceOver's voice and captions next to its 13 stops; the JSON cut to three lines with all 15 in a details element. The FAQ says a muted walk was tried, and Related tools points to the clip.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
