@@ -31,6 +31,8 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `run.sh` accepts Xcode 27.2 or later and a simulator with iOS 27.2 or later, compared as numbers, where it accepted only 27.2; a refusal says why 27.0 and 27.1 are not. The `start` line's `xcode` is the Xcode that `run.sh` found, and `doctor`'s `xcode`, `runtime` and `simulator` checks name the versions found. Tried on Xcode 27.2 and 27.3, with iOS 27.2.
+
 - An installed TalkOver, one without `.git`, builds its runner in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each install; a clone still builds in `ios/build`. `doctor` and the build message say where.
 - ROADMAP.md: what is done, what comes next, and later Android with real TalkBack, an MCP server, the rotor, real devices and web pages in Mobile Safari.
 - The AI agent recipe points to the skill, and its example lines have `schemaVersion`, as the real lines do.

@@ -16,7 +16,7 @@
         "type": { "const": "start" },
         "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
         "runner": { "description": "The version of the runner, such as \"0.6.0\".", "type": "string" },
-        "xcode": { "description": "The version of Xcode. run.sh accepts only 27.2.", "type": "string" },
+        "xcode": { "description": "The version of Xcode that run.sh found. It accepts 27.2 or later.", "type": "string" },
         "ios": { "description": "The version of iOS in the simulator, as the runner reads it.", "type": "string" },
         "bundleId": { "description": "The app that was walked.", "type": "string" }
       },
