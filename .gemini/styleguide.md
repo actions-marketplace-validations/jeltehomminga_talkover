@@ -1,6 +1,6 @@
 # How to review TalkOver
 
-TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as JSON lines. The code: zsh scripts (`bin/talkover`, `ios/run.sh`, `lib/diff.zsh`), the checks in bash 3.2 (`ios/test-run.sh`) and Swift (`ios/tests/main.swift`), a Swift UI-test runner (`ios/TalkOverRunner/`), and an Astro Starlight docs site (`docs/`). The rules below come from `AGENTS.md` and `CONTRIBUTING.md`; where they differ, those files win.
+TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as JSON lines. The code: zsh scripts (`bin/talkover`, `ios/run.sh`, `lib/diff.zsh`), the checks in bash 3.2 (`ios/test-run.sh`) and Swift (`ios/tests/main.swift`), a Swift UI-test runner (`ios/TalkOverRunner/`), and an Astro Starlight docs site (`docs/`). The rules below come from `AGENTS.md` and `CONTRIBUTING.md`, and the shell habits from the scripts themselves; where they differ, `AGENTS.md` and `CONTRIBUTING.md` win.
 
 ## Your comments
 

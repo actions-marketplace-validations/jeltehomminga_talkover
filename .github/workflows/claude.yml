@@ -39,7 +39,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
-          # The action brings its own credentials. In a private repo it needs these to fetch a pull request.
+          # The action brings its own credentials for its pushes. In a private repo its first git fetch needs these:
+          # set it to true there, or every run fails.
           persist-credentials: false
       - if: env.HAS_TOKEN == 'true'
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -50,7 +51,8 @@ jobs:
           include_comments_by_actor: ${{ github.repository_owner }},github-actions[bot]
           # The defaults, written out so that an update of the action cannot change them unseen: skip pull requests
           # from forks before any checkout, and on a pull request by someone without write access, deny commands
-          # that run its code and take .claude/, CLAUDE.md, AGENTS.md and .mcp.json from main.
+          # that run its code. On every pull request, the action takes .claude/, CLAUDE.md, AGENTS.md and .mcp.json
+          # from the base branch.
           allow_fork_prs: "false"
           restrict_untrusted_prs: "true"
           # A strict list. Besides the action's own tools (comments, commits, and reading files with Read, Glob,
