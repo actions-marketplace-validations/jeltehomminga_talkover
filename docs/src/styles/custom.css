@@ -13,6 +13,11 @@
   --sl-color-accent-high: #043a43;
 }
 
+/* At 400 % zoom the install tabs no longer fit on one line; a second line beats a strip that scrolls. */
+starlight-tabs [role='tablist'] {
+  flex-wrap: wrap;
+}
+
 .card-grid .card {
   --sl-card-border: var(--sl-color-accent);
   --sl-card-bg: var(--sl-color-accent-low);
@@ -60,7 +65,8 @@
 .hear-it video {
   display: block;
   max-width: 100%;
-  max-height: 75vh;
+  /* The rem floor lets the clip and its captions grow with zoom, where 75vh alone shrinks them. */
+  max-height: max(75vh, 24rem);
   width: auto;
   height: auto;
   margin-inline: auto;
