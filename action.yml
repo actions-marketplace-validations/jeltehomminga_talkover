@@ -33,7 +33,9 @@ inputs:
 
 outputs:
   lines:
-    description: The path of the walk's JSON lines; of the second walk when the first ended in an error.
+    description: >-
+      The path of the walk's JSON lines; of the second walk when the first ended in an error. The second walk
+      starts on the screen as the first left it: the action does not start the app.
     value: ${{ steps.walk.outputs.lines }}
   result:
     description: >-

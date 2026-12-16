@@ -14,13 +14,14 @@ out=$INPUT_FOLDER
 wait=${TALKOVER_ACTION_WAIT:-60} # seconds before the second walk; the tests set 0
 
 # The app's texts become markdown in which nothing is markup: every ASCII punctuation mark as a character
-# reference, also a | that would end a table cell, and a line break as <br>.
+# reference, also a | that would end a table cell, and a line break as <br>. In <code>, GitHub makes no emoji,
+# mention or issue link of it.
 defs='
 def md: tostring | gsub("(?<c>[!-/:-@\\[-`{-~])"; "&#\(.c | explode[0]);") | gsub("\r\n|\r|\n"; "<br>")
   | gsub("[[:cntrl:]]"; " ");
 def where: if .type == "stay" then "stay" else .index | md end;
 def said: if .utterance == null then "*nothing*"
-  else (.utterance | md) + (if .possiblyTruncated == true then " *(may be cut off)*" else "" end) end;
+  else "<code>\(.utterance | md)</code>" + (if .possiblyTruncated == true then " *(may be cut off)*" else "" end) end;
 def cell($stop; $other): if $stop == null then ""
   else ($stop | where) + ": " + ($stop | said)
     + (if $other != null and $stop.moved != $other.moved then " (moved: \($stop.moved | md))" else "" end) end;'
@@ -33,7 +34,7 @@ finish() { # the result and the exit code
 }
 
 fail() {
-  echo "$1" >&2
+  echo "${1//$'\n'/ }" >&2 # an input with a newline would start a workflow command
   note "$(md "$1")"
   finish error 1
 }
@@ -62,21 +63,22 @@ if (($?)); then
   show "$out/doctor.jsonl" "$out/doctor.log"
   note "doctor found what keeps this runner from a walk:"
   note ""
-  jq -r "$defs"'select(.type == "check" and .ok == false) | "- **\(.name | md)**: \(.detail | md) \(.fix // "" | md)"' \
-    "$out/doctor.jsonl" >> "$summary"
+  failed=$(jq -r "$defs"'select(.type == "check" and .ok == false) | "- **\(.name | md)**: \(.detail | md) \(.fix // "" | md)"' \
+    "$out/doctor.jsonl")
+  note "${failed:-$(md "$(cat "$out/doctor.log")")}" # doctor that refused its options has no check line
   finish error 1
 fi
 
 walk() { # $1 ends the names of this walk's files
-  lines=$out/lines$1.jsonl
+  lines=$out/lines$1.jsonl runlog=$out/run$1.log
   local pictures=()
   [[ $INPUT_PICTURES == true ]] && pictures=(--pictures "$out/pictures$1")
   "$talkover" walk --udid "$INPUT_UDID" --bundle-id "$INPUT_BUNDLE_ID" --max-moves "$INPUT_MAX_MOVES" \
-    --pause "$INPUT_PAUSE" ${pictures[@]+"${pictures[@]}"} > "$lines" 2> "$out/run$1.log"
+    --pause "$INPUT_PAUSE" ${pictures[@]+"${pictures[@]}"} > "$lines" 2> "$runlog"
   code=$?
-  show "$lines" "$out/run$1.log"
+  show "$lines" "$runlog"
   local log
-  log=$(sed -n 's/^Output of xcodebuild: //p' "$out/run$1.log")
+  log=$(sed -n 's/^Output of xcodebuild: //p' "$runlog")
   [[ -n $log && -f $log ]] && cp "$log" "$out/xcodebuild$1.log"
   end=$(tail -n 1 "$lines" | jq -c 'select(.type == "end")' 2> /dev/null)
 }
@@ -98,7 +100,7 @@ if ((code)); then
   note ""
   note "The walk failed. What it said:"
   note ""
-  note "$(md "$(cat "$out/run${lines##*/lines}.log" 2> /dev/null)")"
+  note "$(md "$(cat "$runlog")")"
   finish error 1
 fi
 note ""

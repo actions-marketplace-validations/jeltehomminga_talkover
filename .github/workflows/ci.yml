@@ -71,9 +71,8 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          commits=$(git log --no-merges --format='%H%x09%(trailers:key=Signed-off-by,valueonly,separator=%x2C)%x09%s' \
+          missing=$(git log --no-merges --invert-grep -i --grep='^Signed-off-by: .' --abbrev=12 --format='  %h  %s' \
             "origin/$BASE_REF..$HEAD_SHA" --)
-          missing=$(awk -F '\t' '$2 == "" { print "  " substr($1, 1, 12) "  " $3 }' <<< "$commits")
           if [[ -n $missing ]]; then
             echo "These commits have no Signed-off-by line:"
             echo "$missing"

@@ -32,13 +32,13 @@ cat "$file"
 END
 chmod +x "$work/checkout/bin/talkover"
 
-jq -c 'select(.index != 5) | if .index > 5 then .index -= 1 elif .type == "end" then .steps -= 1 else . end' \
-  examples/settings/lines.jsonl > "$work/without-5.jsonl"
+jq -c 'select(.index != 5) | if .index > 5 then .index -= 1 elif .type == "end" then .steps -= 1 else . end
+  | if .index == 3 then .moved = null else . end' examples/settings/lines.jsonl > "$work/without-5.jsonl"
 cp examples/settings/lines.jsonl "$FAKE/settings.jsonl"
 printf '%s\n' '{"type":"start","schemaVersion":1}' \
   '{"type":"end","schemaVersion":1,"reason":"error","message":"Failed to send moveBackward command","steps":0}' > "$FAKE/error.jsonl"
 printf '%s\n' '{"type":"start","schemaVersion":1}' \
-  '{"type":"step","schemaVersion":1,"index":1,"utterance":"a | b <i>x</i> `c`\nd","possiblyTruncated":false,"moved":false}' \
+  '{"type":"step","schemaVersion":1,"index":1,"utterance":"a | b <i>x</i> `c`\nd\u001be","possiblyTruncated":false,"moved":false}' \
   '{"type":"end","schemaVersion":1,"reason":"stayed","steps":1}' > "$FAKE/texts.jsonl"
 
 failed=0
@@ -64,7 +64,7 @@ outputs() { [[ $(cat "$work/output") == "$(printf '%s\n' "$@")" ]]; }
 summary() { grep -q -x -F -- "$1" "$work/summary.md"; }
 
 act && walks 1 && outputs lines=walk/lines.jsonl result= && summary "The walk ended: limit, after 13 steps." &&
-  summary "| 13 | Passcode Button |" && [[ $(grep -c '^| [0-9]' "$work/summary.md") == 13 ]] &&
+  summary "| 13 | <code>Passcode Button</code> |" && [[ $(grep -c '^| [0-9]' "$work/summary.md") == 13 ]] &&
   cmp -s "$work/ws/walk/lines.jsonl" "$FAKE/settings.jsonl" && [[ -f $work/ws/walk/xcodebuild.log ]]
 check "a walk that ends at its limit, no baseline: 13 stops in the summary, the lines and the log kept, exit 0"
 
@@ -74,17 +74,19 @@ FAKE_WALKS="error.jsonl settings.jsonl" act INPUT_PICTURES=true && walks 2 && ou
 check "a walk that ends in an error: one more walk, into files ending in -2, and that one counts"
 
 FAKE_WALKS="error.jsonl error.jsonl" act
-[[ $? == 1 ]] && walks 2 && outputs lines=walk/lines-2.jsonl result=error && summary "The walk failed. What it said:"
-check "two walks that end in an error: exit 1, result error"
+[[ $? == 1 ]] && walks 2 && outputs lines=walk/lines-2.jsonl result=error && summary "The walk failed. What it said:" &&
+  grep -q "a line of the app" "$work/summary.md"
+check "two walks that end in an error: exit 1, result error, what the second said in the summary"
 
 act INPUT_BASELINE="$FAKE/settings.jsonl" && outputs lines=walk/lines.jsonl added=0 removed=0 changed=0 unchanged=13 result=same &&
   grep -q '\*\*same\*\*, 0 added' "$work/summary.md" && ! grep -q '^| Change' "$work/summary.md"
 check "the same as the baseline: result same, the counts, no table of changes, exit 0"
 
 act INPUT_BASELINE="$work/without-5.jsonl"
-[[ $? == 1 ]] && outputs lines=walk/lines.jsonl added=1 removed=0 changed=0 unchanged=12 result=different &&
-  summary "| added |  | 5: Action Button Button |"
-check "different from the baseline, fail-on-change true: the added stop in the table, exit 1"
+[[ $? == 1 ]] && outputs lines=walk/lines.jsonl added=1 removed=0 changed=1 unchanged=11 result=different &&
+  summary "| changed | 3: <code>General Button</code> (moved: null) | 3: <code>General Button</code> (moved: true) |" &&
+  summary "| added |  | 5: <code>Action Button Button</code> |"
+check "different from the baseline, fail-on-change true: the added stop and the changed moved in the table, exit 1"
 act INPUT_BASELINE="$work/without-5.jsonl" INPUT_FAIL_ON_CHANGE=false && grep -q result=different "$work/output"
 check "the same with fail-on-change false: result different, exit 0"
 
@@ -98,9 +100,12 @@ FAKE_DOCTOR=fails act
 [[ $? == 1 ]] && walks 0 && outputs result=error && summary "- **xcode**: Xcode 27&#46;1 Select Xcode 27&#46;2&#46;"
 check "doctor fails: its fix in the summary, no walk, exit 1"
 
-FAKE_WALKS=texts.jsonl act && summary '| 1 | a &#124; b &#60;i&#62;x&#60;&#47;i&#62; &#96;c&#96;<br>d |' &&
+FAKE_WALKS=texts.jsonl act && summary '| 1 | <code>a &#124; b &#60;i&#62;x&#60;&#47;i&#62; &#96;c&#96;<br>d e</code> |' &&
   grep -q '^::error::' "$work/out" && awk '/^::stop-commands::/ { end = "::" substr($0, 18) "::"; next }
     $0 == end { end = ""; next } /^::error::/ && end == "" { bad = 1 } END { exit bad }' "$work/out"
-check "an app text with |, <, a backtick and a newline: one table row with nothing as markup; no workflow command in the log"
+check "an app text with |, <, a backtick, a newline and ESC: one table row with nothing as markup; no workflow command in the log"
+
+[[ $(grep -o 'INPUT_[A-Z][A-Z_]*' action.yml | sort -u) == "$(grep -o 'INPUT_[A-Z][A-Z_]*' lib/action.sh | sort -u)" ]]
+check "action.yml gives the script every INPUT_ variable that it reads"
 
 exit $failed
