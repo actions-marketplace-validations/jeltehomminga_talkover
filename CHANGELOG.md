@@ -6,6 +6,8 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Added
 
 - The files of a public repo: a README that starts with what VoiceOver said, a walk of Apple's Settings app in `examples/settings/`, CONTRIBUTING.md with the Developer Certificate of Origin, CODE_OF_CONDUCT.md, SECURITY.md, MAINTAINERS.md, this changelog and ROADMAP.md.
@@ -56,3 +58,6 @@ The first version on its own, taken out of an earlier project without its histor
 - `run.sh` refuses any Xcode and iOS other than 27.2, and builds the runner again when one of its sources is newer than the build.
 - `ios/test-run.sh`: the checks without a simulator.
 - The Apache License 2.0.
+
+[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/jeltehomminga/talkover/releases/tag/v0.7.0
