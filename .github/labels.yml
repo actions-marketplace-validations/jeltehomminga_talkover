@@ -38,3 +38,6 @@
 - name: "stale"
   color: "#cfd3d7"
   description: "Waited 14 days for information; closes itself 7 days later"
+- name: "dependencies"
+  color: "#0366d6"
+  description: "Updates a dependency; opened by Dependabot"

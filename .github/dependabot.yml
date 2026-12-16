@@ -1,0 +1,26 @@
+# Dependabot opens one pull request a week per ecosystem, with every update in it: the npm packages of the docs
+# site, and the GitHub Actions of the workflows (it keeps the SHA pins and the version comments). Nothing merges
+# by itself; CI checks each pull request and a maintainer merges it. A new release waits 7 days before Dependabot
+# offers it, so a bad release is often pulled before it gets here. Security updates do not wait.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    groups:
+      docs:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    groups:
+      actions:
+        patterns: ["*"]
