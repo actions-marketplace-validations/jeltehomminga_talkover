@@ -8,6 +8,18 @@ export default defineConfig({
   // The repo name "talkover" is assumed; the base is also in scripts/check-a11y.mjs and the page links.
   site: 'https://jeltehomminga.github.io',
   base: '/talkover',
+  vite: {
+    plugins: [
+      {
+        // VoiceOver in Mobile Safari says "Current item" in place of the text it reached each time aria-current
+        // moves in the table of contents as the page scrolls: Starlight's script and CSS for it use data-current.
+        name: 'table-of-contents-without-aria-current',
+        enforce: 'pre',
+        transform: (code, id) =>
+          id.includes('/@astrojs/starlight/') && id.includes('/TableOfContents/') ? code.replaceAll('aria-current', 'data-current') : undefined,
+      },
+    ],
+  },
   integrations: [
     starlight({
       title: 'TalkOver',

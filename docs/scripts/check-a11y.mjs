@@ -94,6 +94,7 @@ async function main() {
       let violations;
       let incomplete = [];
       let sideways = false;
+      let tocAriaCurrent = 0;
       try {
         await tab.goto(origin + base + page);
         // Lazy images far down a page are never fetched, so a missing one would not count as failed.
@@ -113,6 +114,8 @@ async function main() {
         // axe does not look at reflow (WCAG 1.4.10): a code block or table may scroll on its own, the page may not.
         sideways = await tab.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         ({ violations, incomplete } = await new AxeBuilder({ page: tab }).withTags(tags).analyze());
+        // A new Starlight could undo the rename in astro.config.mjs; the table of contents has set its current link by now.
+        tocAriaCurrent = await tab.evaluate(() => document.querySelectorAll(':is(starlight-toc, mobile-starlight-toc) [aria-current]').length);
       } catch (error) {
         violations = [{ id: 'not-checked', impact: 'critical', help: error.message.split('\n')[0], nodes: [] }];
       }
@@ -121,6 +124,9 @@ async function main() {
         violations.push({ id: 'request-failed', impact: 'critical', help: 'A file of the page did not load', nodes: failed.map((url) => ({ target: [url] })) });
       }
       if (sideways) violations.push({ id: 'scrolls-sideways', impact: 'serious', help: 'The page is wider than the window', nodes: [] });
+      if (tocAriaCurrent) {
+        violations.push({ id: 'toc-aria-current', impact: 'serious', help: 'The table of contents moves aria-current, and VoiceOver says "Current item"', nodes: [] });
+      }
       await tab.close();
       total += violations.length;
       reviews += incomplete.length;
