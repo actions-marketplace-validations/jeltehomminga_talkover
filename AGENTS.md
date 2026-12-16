@@ -25,6 +25,10 @@ docs/src/content/docs/     the pages of the site (Astro Starlight)
 examples/settings/         a recorded walk of Apple's Settings app
 skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
 .claude-plugin/            the Claude Code plugin and marketplace that carry the skill
+.github/workflows/         CI, the site, and release.yml: a GitHub Release from a pushed tag v*.*.*
+packaging/homebrew/        the source of the formula in the tap jeltehomminga/homebrew-tap
+install.sh                 installs a release into ~/.local, for a Mac without Homebrew
+RELEASING.md               the steps of a release, in order
 ```
 
 ## Rules

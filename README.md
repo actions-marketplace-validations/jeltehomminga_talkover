@@ -21,17 +21,27 @@ To hear them, [a recording of this walk](examples/settings/settings-walk.m4a) gi
 
 ## Quick start
 
-On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2:
+On a Mac with Xcode 27.2 and a booted iPhone simulator with iOS 27.2, install TalkOver with [Homebrew](https://brew.sh), then walk Apple's Settings app:
 
 ```sh
-git clone https://github.com/jeltehomminga/talkover && cd talkover
+brew trust --formula jeltehomminga/tap/talkover && brew install jeltehomminga/tap/talkover
 UDID=$(xcrun simctl list devices booted | grep -m1 -oE '[0-9A-F-]{36}') && xcrun simctl launch "$UDID" com.apple.Preferences
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
+talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
 ```
 
-The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
+Homebrew 7 installs a formula from a tap outside Homebrew only once you trust it; the first line trusts this one formula and nothing else. The second line takes the first booted simulator and opens Settings on it: TalkOver reads the app on the screen and does not start it. With more than one booted simulator, set `UDID` to the one with iOS 27.2. The walk takes about a minute, and the first run also builds the runner. VoiceOver speaks out loud on your Mac while it walks. Each stop is one JSON line on stdout, between a `start` and an `end` line, and the screenshots go to `/tmp/settings-walk/`. Nothing else to install: `zsh`, `jq`, `lockf` and `perl` come with macOS.
 
-When something does not work, run `bin/talkover doctor --udid "$UDID"` first. It checks this Mac, Xcode, the simulator and the tools in a second or two, says what to fix, and changes nothing.
+When something does not work, run `talkover doctor --udid "$UDID"` first. It checks this Mac, Xcode, the simulator and the tools in a second or two, says what to fix, and changes nothing.
+
+Without Homebrew, `install.sh` puts a release in `~/.local/share/talkover/<version>` and links `~/.local/bin/talkover` to it. It checks the release's sha256 and asks for no sudo. Read it before it runs:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/jeltehomminga/talkover/main/install.sh
+less install.sh
+bash install.sh    # the latest release; bash install.sh --version v0.7.0 for another
+```
+
+A clone also runs as it is, with `bin/talkover` in place of `talkover`: `git clone https://github.com/jeltehomminga/talkover`. A clone builds the runner in `ios/build`. An install builds it in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each installed version; delete the folder of a version you removed.
 
 ## Use it with an AI agent
 

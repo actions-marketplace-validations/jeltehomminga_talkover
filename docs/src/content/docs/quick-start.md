@@ -5,19 +5,38 @@ description: Walk Apple's Settings app with VoiceOver in three lines, and read w
 
 You need a Mac with Xcode 27.2 and an iPhone simulator with iOS 27.2 that is booted. Nothing else: TalkOver uses only what comes with macOS and Xcode.
 
-## Three lines
+## Install
 
-In a clone of TalkOver:
+With [Homebrew](https://brew.sh):
+
+```sh
+brew trust --formula jeltehomminga/tap/talkover
+brew install jeltehomminga/tap/talkover
+```
+
+Homebrew 7 installs a formula from a tap outside Homebrew only once you trust it; the first line trusts this one formula and nothing else.
+
+Without Homebrew, `install.sh` puts a release in `~/.local/share/talkover/<version>` and links `~/.local/bin/talkover` to it. It checks the release's sha256 and asks for no sudo. Read it before it runs:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/jeltehomminga/talkover/main/install.sh
+less install.sh
+bash install.sh
+```
+
+`bash install.sh --version v0.7.0` installs another version. A clone of TalkOver runs as it is: use `bin/talkover` where this page says `talkover`.
+
+## Three lines
 
 ```sh
 UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
 xcrun simctl launch "$UDID" com.apple.Preferences
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12
+talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12
 ```
 
 The first line takes the first booted simulator. The second opens Settings on it. The third walks Settings with VoiceOver: twelve moves forward, from the first element.
 
-The first run builds TalkOver's runner, which takes 5 to 8 seconds. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
+The first run builds TalkOver's runner, which takes 5 to 8 seconds: in a clone in `ios/build`, in an install in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each installed version. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
 
 With the Mac's sound muted you hear nothing, and the walk gives the same text: a walk of Settings with the sound muted gave the same 13 texts, word for word.
 
@@ -25,7 +44,7 @@ The walk moves on as soon as it has VoiceOver's text, often while VoiceOver is s
 
 ## When something does not work
 
-Run `bin/talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode 27.2, the iOS 27.2 runtime, the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
+Run `talkover doctor --udid "$UDID"` first. In a second or two it checks macOS, Xcode 27.2, the iOS 27.2 runtime, the simulator, the tools that `run.sh` needs and the simulator's lock, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
 
 ## What you get
 
@@ -56,7 +75,7 @@ and ended with:
 To read only the words, in order:
 
 ```sh
-ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 \
+talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 \
   | jq -r 'select(.type == "step") | "\(.index). \(.utterance // "(no speech)")"'
 ```
 

@@ -12,10 +12,7 @@ These are under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md):
 - An Agent Skill, in a Claude Code plugin, for AI agents that run TalkOver.
 - `talkover diff`: compares two walks and says which stops VoiceOver said differently, with a recipe for CI.
 - CI on GitHub's macOS runners: the build and `ios/test-run.sh` on every change.
-
-## Next
-
-- A Homebrew formula and an `install.sh`.
+- A Homebrew formula, an `install.sh` and a workflow that makes a release from a tag, ready for the first release.
 
 ## Later, maybe
 
