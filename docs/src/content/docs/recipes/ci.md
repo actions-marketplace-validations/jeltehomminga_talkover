@@ -3,7 +3,7 @@ title: CI
 description: Keep the lines of a known-good walk in the app's repo, walk again in CI, and fail the job when VoiceOver says something else.
 ---
 
-`talkover diff` compares two walks and says which stops differ. In CI, that makes a job fail when VoiceOver says something else than in a walk you checked before. TalkOver does not say whether the new words are better or worse: a person looks, and keeps the new walk when it is right.
+`talkover diff` compares two walks and says which stops differ. In CI, that makes a job fail when VoiceOver says something other than in a walk you checked before. TalkOver does not say whether the new words are better or worse: a person looks, and keeps the new walk when it is right.
 
 ## Keep a known-good walk
 
@@ -17,7 +17,7 @@ Read the lines, for instance with `jq -r 'select(.type == "step") | "\(.index)  
 
 ## Walk and compare with GitHub Actions
 
-TalkOver's repo is a GitHub Action too. Your workflow makes the simulator, builds and installs the app, and opens it on the screen to walk. The action then checks the runner with `doctor`, walks, compares with the known-good walk and writes a summary of both on the job's page. This workflow does it on GitHub's hosted macOS runners for an app called Basket:
+TalkOver's repo is a GitHub Action too. Your workflow makes the simulator, builds and installs the app, and opens it on the screen to walk. The action then checks the runner with `doctor`, walks, compares with the known-good walk and writes a summary of both on the job's page. This workflow is for GitHub's hosted macOS runners and an app called Basket:
 
 ```yaml
 name: VoiceOver
@@ -47,7 +47,7 @@ jobs:
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
-          xcodebuild build -scheme Basket -configuration Release \
+          xcodebuild build -project Basket.xcodeproj -scheme Basket -configuration Release \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath build
           xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/Basket.app
           xcrun simctl launch "$UDID" com.example.basket
@@ -67,9 +67,9 @@ jobs:
           path: talkover-walk/
 ```
 
-For a React Native or Expo app, build and install it as in the [React Native recipe](/talkover/recipes/react-native/), with a Release build: it holds its JavaScript, so it needs no Metro server, and it shows no development warnings. Open the app at the screen of the known-good walk: the walk starts on the screen as it is.
+For a React Native or Expo app, build and install it as in the [React Native recipe](/talkover/recipes/react-native/), with a Release build: it holds its JavaScript, so it needs no Metro server, and it shows no development warnings. Add `--no-bundler` for Expo, or `--no-packager` for the React Native CLI, so that the step does not start Metro. Open the app at the screen of the known-good walk: the walk starts on the screen as it is. Make the known-good walk on the same simulator, an iPhone 18 Pro with iOS 27.2.
 
-The step fails when `doctor` finds a problem, when the walk fails, and when VoiceOver said something else than in the known-good walk. On a new runner VoiceOver is sometimes not ready for the first walk, which then ends in an error; the action walks once more after a minute, on the screen as the first walk left it, and the summary says so.
+The step fails when an input is wrong or the baseline cannot be read, when `doctor` finds a problem, when the walk fails, when `talkover diff` cannot compare, and, unless `fail-on-change` is `false`, when a stop was added, removed or changed. A walk on a new runner once ended in an error at its first move, for a reason not known. When a walk ends in an error, the action walks once more after a minute, on the screen as the first walk left it, and the summary says so.
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -80,13 +80,13 @@ The step fails when `doctor` finds a problem, when the walk fails, and when Voic
 | `pictures` | `false` | `true` keeps a screenshot of each stop, in `pictures/` |
 | `baseline` | | The known-good walk. Without it, the action only walks |
 | `fail-on-change` | `true` | `false` reports what differs and does not fail the step |
-| `folder` | `talkover-walk` | Where `lines.jsonl`, `doctor.jsonl`, `diff.jsonl` and the logs go |
+| `folder` | `talkover-walk` | Where `lines.jsonl`, `doctor.jsonl`, `diff.jsonl` and the logs go. A second walk writes `lines-2.jsonl`, `run-2.log` and `pictures-2/` |
 
-Its outputs, for the steps after it, such as `steps.talkover.outputs.result`: `lines`, the path of the walk's lines; `result`, `same`, `different` or `error`, and empty when there is no baseline; and the counts `added`, `removed`, `changed` and `unchanged`.
+Its outputs, for the steps after it, such as `steps.talkover.outputs.result`: `lines`, the path of the walk's lines; `result`, `same`, `different` or `error`, and empty when the walk ran and there is no baseline; and the counts `added`, `removed`, `changed` and `unchanged`.
 
-The summary on the job's page lists every stop, then the stops that were added, removed or changed. The texts in it come from the app, so the action writes each punctuation mark as an HTML character reference: a `|`, a `<` or a backtick in a label shows as itself and does not break the table. The action needs no secrets and no network.
+The summary on the job's page lists every stop, then the stops that were added, removed or changed. The texts in it come from the app, so the action writes each ASCII punctuation mark as an HTML character reference and a line break as `<br>`, inside `<code>`: a `|`, a `<` or a backtick in a label shows as itself and does not break the table, and GitHub makes no emoji or link of it. The action needs no secrets and no network.
 
-TalkOver's own [walk job](https://github.com/jeltehomminga/talkover/blob/main/.github/workflows/ci.yml) does the same with Apple's Settings app: a walk on GitHub's hosted runners, compared with `examples/settings/lines.jsonl`. It only reports, with `fail-on-change: false`: a new runner can show one row more in Settings while iOS still indexes, and `moved` differs after a scroll.
+TalkOver's own [walk job in `ci.yml`](https://github.com/jeltehomminga/talkover/blob/main/.github/workflows/ci.yml) does the same with Apple's Settings app: a walk on GitHub's hosted runners, compared with `examples/settings/lines.jsonl`. It only reports, with `fail-on-change: false`: a new runner can show one row more in Settings while iOS still indexes, and `moved` differs after a scroll.
 
 ## Walk and compare in another CI
 

@@ -84,7 +84,7 @@ walk() { # $1 ends the names of this walk's files
 }
 
 walk ""
-# VoiceOver may still be getting ready on a new runner.
+# A walk on a new runner once broke off at its first move, for a reason not known.
 if [[ $(jq -r .reason <<< "$end" 2> /dev/null) == error ]]; then
   echo "The walk ended in an error: one more walk in $wait seconds." >&2
   note "The first walk ended in an error: $(jq -r "$defs"'.message | md' <<< "$end"). One more walk, after $wait seconds:"
