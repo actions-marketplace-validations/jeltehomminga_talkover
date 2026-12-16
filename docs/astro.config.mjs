@@ -25,10 +25,13 @@ export default defineConfig({
       title: 'TalkOver',
       // alt is empty because the site name stays next to the logo, as text.
       logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg', alt: '' },
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/jeltehomminga/talkover' }],
+      customCss: ['./src/styles/custom.css'],
       components: {
         Search: './src/components/Search.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
         Footer: './src/components/Footer.astro',
+        Hero: './src/components/Hero.astro',
       },
       plugins: [starlightLlmsTxt()], // llms.txt, llms-full.txt and llms-small.txt, for AI agents
       // Wrapped code needs no sideways scrolling, which a keyboard cannot reach in a plain <pre>.

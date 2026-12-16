@@ -8,36 +8,62 @@ hero:
     - text: Quick start
       link: /talkover/quick-start/
       icon: right-arrow
-    - text: How it works
-      link: /talkover/how-it-works/
+    - text: Hear a walk
+      link: '#what-voiceover-said-in-settings'
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/jeltehomminga/talkover
+      icon: github
       variant: minimal
 ---
 
-import { Image } from 'astro:assets';
-import { Code } from '@astrojs/starlight/components';
+import { Card, CardGrid, Code, Tabs, TabItem } from '@astrojs/starlight/components';
 import Speech from '../../components/Speech.astro';
 import raw from '../../data/settings-walk.jsonl?raw';
-import picture from '../../assets/settings-002.png';
-import audio from '../../assets/audio/settings-walk.m4a?url';
+import clip from '../../assets/talkover-settings-walk.mp4?url';
+// no-inline keeps the captions a file of their own: Vite would put a file this small into the page as a data: URL.
+import captions from '../../assets/talkover-settings-walk.vtt?url&no-inline';
+import poster from '../../assets/talkover-settings-walk-poster.png?url';
+import sound from '../../assets/audio/settings-walk.m4a?url';
 
-export const lines = raw.trim().split('\n').map((line) => JSON.parse(line));
+export const all = raw.trim().split('\n');
+export const lines = all.map((line) => JSON.parse(line));
+export const some = [all[0], all[4], all.at(-1)].join('\n');
+
+## What TalkOver gives you
+
+<CardGrid>
+  <Card title="Real VoiceOver" icon="comment-alt">
+    TalkOver drives VoiceOver itself in the iOS Simulator, through Apple's `XCUIVoiceOverService`, and writes down VoiceOver's own words at every stop. [How it works](/talkover/how-it-works/)
+  </Card>
+  <Card title="JSON lines" icon="document">
+    One line per stop: what VoiceOver said, where its ring was, and whether the text may be cut off. A published JSON Schema describes every line. [JSON output](/talkover/json-output/)
+  </Card>
+  <Card title="A check in CI" icon="approve-check-circle">
+    `talkover diff` compares two walks. With TalkOver's GitHub Action, a CI job fails when VoiceOver says something other than in a walk you checked. [The CI recipe](/talkover/recipes/ci/)
+  </Card>
+  <Card title="For AI agents" icon="puzzle">
+    An Agent Skill and a Claude Code plugin tell an agent when TalkOver fits, how to walk a screen and how to read the lines. [The AI agent recipe](/talkover/recipes/ai-agent/)
+  </Card>
+</CardGrid>
+
+TalkOver reports and does not judge. What the words mean for the people who use the app is up to you.
 
 ## What VoiceOver said in Settings
 
-One walk of Apple's Settings app, iOS 27.2, on 16 December 2026. Each item is one place where VoiceOver stopped, in order, in its own words, and the recording after the list is the sound of the same walk, 32 seconds:
+One walk of Apple's Settings app, iOS 27.2, on 16 December 2026. The clip has sound: VoiceOver's own voice, 32 seconds, with captions. The list gives each place where VoiceOver stopped, in order, in its own words.
 
-<Speech lines={lines} id="settings-walk" audio={audio} />
+<div class="hear-it">
+  <video controls playsinline preload="metadata" poster={poster} width="588" height="1280" aria-label="The walk of Settings, with VoiceOver's voice">
+    <source src={clip} type="video/mp4" />
+    <track kind="captions" srclang="en" label="English" src={captions} default />
+  </video>
+  <Speech lines={lines} id="settings-walk" />
+</div>
 
 The second stop shows a limit of VoiceOver: it sometimes cuts a text at 64 characters (UTF-16 units), so TalkOver marks every text of exactly that length.
 
-The walk waited 7 seconds after each stop, so that VoiceOver could finish speaking before the next move, and in the recording every silence between two stops is shortened to 0.6 seconds. So stop 2 is heard in full, "Apple Account, Sign in to access your iCloud data, the App Store, Apple services, and more", while its text above ends at "App Stor".
-
-<Image
-  src={picture}
-  width={302}
-  densities={[1, 2]}
-  alt="The Settings app during the walk. A thick black ring, VoiceOver's, is around the Apple Account row. Along the bottom, the Caption Panel shows the start of what VoiceOver says, cut off at the edge of the screen: Apple Account , Sign in to access you…"
-/>
+The walk waited 7 seconds after each stop, so that VoiceOver could finish speaking before the next move, and in the clip every silence between two stops is shortened to 0.6 seconds. So stop 2 is heard in full, "Apple Account, Sign in to access your iCloud data, the App Store, Apple services, and more", while its text in the list ends at "App Stor". The sound alone is also there, as an <a href={sound}>M4A file of 32 seconds</a>.
 
 The command was:
 
@@ -45,8 +71,52 @@ The command was:
 ios/run.sh walk --udid "$UDID" --bundle-id com.apple.Preferences --max-moves 12 --pause 7 --pictures settings-walk
 ```
 
-It stopped after 12 moves forward, as asked. These are the lines it printed:
+It stopped after 12 moves forward, as asked, and printed 15 lines. The first, the one for stop 4 and the last:
+
+<Code code={some} lang="json" title="settings-walk.jsonl, 3 of 15 lines" />
+
+<details>
+<summary>All 15 lines</summary>
 
 <Code code={raw.trim()} lang="json" title="settings-walk.jsonl" />
 
-TalkOver reports and does not judge. What the words mean for the people who use the app is up to you.
+</details>
+
+## Install
+
+You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later.
+
+<Tabs>
+  <TabItem label="Homebrew">
+
+    ```sh
+    brew trust --formula jeltehomminga/tap/talkover
+    brew install jeltehomminga/tap/talkover
+    ```
+
+    Homebrew 7 installs a formula from a tap outside Homebrew only once you trust it; the first line trusts this one formula and nothing else.
+
+  </TabItem>
+  <TabItem label="install.sh">
+
+    ```sh
+    curl -fsSLO https://raw.githubusercontent.com/jeltehomminga/talkover/main/install.sh
+    less install.sh
+    bash install.sh
+    ```
+
+    It checks the release's sha256 and asks for no sudo. Read it before it runs.
+
+  </TabItem>
+  <TabItem label="Clone">
+
+    ```sh
+    git clone https://github.com/jeltehomminga/talkover
+    ```
+
+    A clone of TalkOver runs as it is: use `bin/talkover` where the docs say `talkover`.
+
+  </TabItem>
+</Tabs>
+
+Then the [Quick start](/talkover/quick-start/) walks Apple's Settings app with VoiceOver in three lines.
