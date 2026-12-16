@@ -1,0 +1,44 @@
+# Makes a GitHub Release when a tag such as v0.7.0 is pushed: a tarball of the tagged files and its sha256,
+# with the notes from that version's part of CHANGELOG.md. The tarball leaves out the site (docs/), the sound
+# (examples/*.m4a), .github/ and packaging/: TalkOver runs without them. The Homebrew formula and install.sh
+# install from it; RELEASING.md has the steps. Each action is pinned to a full commit SHA, with its version in
+# the comment.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the tarball, its checksum and the notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          grep -q -F "static let version = \"$version\"" ios/TalkOverRunner/Run.swift ||
+            { echo "::error::Run.swift does not say version $version."; exit 1; }
+          name=talkover-$version.tar.gz
+          git archive --prefix="talkover-$version/" -o "$name" HEAD -- . ':!docs' ':!examples/*.m4a' ':!.github' ':!packaging'
+          sha256sum "$name" > "$name.sha256"
+          awk -v head="## [$version]" '/^## \[/ { if (on) exit; on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no part for $version."; exit 1; }
+      - name: Create the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$TAG" "talkover-${TAG#v}.tar.gz" "talkover-${TAG#v}.tar.gz.sha256"
+          --repo "$GITHUB_REPOSITORY" --verify-tag --title "TalkOver ${TAG#v}" --notes-file notes.md

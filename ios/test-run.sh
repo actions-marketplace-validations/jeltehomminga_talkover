@@ -1,9 +1,10 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 The TalkOver contributors
 # SPDX-License-Identifier: Apache-2.0
-# Checks the runner without a simulator, in about 30 seconds: tests/main.swift, and run.sh as a copy next
-# to a dummy project, with fakes of xcodebuild, xcrun, getconf, mktemp and osascript first on PATH. The fake
-# xcodebuild plays the Swift runner as docs/src/content/docs/json-output.md describes it.
+# Checks the runner without a simulator, in about 30 seconds: tests/main.swift, run.sh as a copy next
+# to a dummy project, with fakes of xcodebuild, xcrun, getconf, mktemp and osascript first on PATH, and
+# install.sh from a release in a folder. The fake xcodebuild plays the Swift runner as
+# docs/src/content/docs/json-output.md describes it.
 set -u
 cd "$(dirname "$0")" || exit 1
 repo=$(cd .. && pwd)
@@ -23,6 +24,13 @@ mkdir -p "$work/checkout/bin" && cp ../bin/talkover "$work/checkout/bin/" && cp 
 ln -s "$work/checkout/bin/talkover" "$work/bin/talkover" # as an installed command
 echo project > "$runner/TalkOver.xcodeproj/project.pbxproj"
 echo source > "$runner/TalkOverRunner/VoiceOverTests.swift"
+# A release for install.sh, of these files before any walk: v9.9.9, and v9.9.8 with a wrong checksum.
+mkdir -p "$work/release/"v9.9.{8,9} "$work/talkover-9.9.9" && cp -R "$runner" "$work/talkover-9.9.9/ios" &&
+  cp -R ../bin ../lib "$work/talkover-9.9.9/" && tar -czf "$work/release/v9.9.9/talkover-9.9.9.tar.gz" -C "$work" talkover-9.9.9
+(cd "$work/release/v9.9.9" && shasum -a 256 talkover-9.9.9.tar.gz > talkover-9.9.9.tar.gz.sha256)
+cp "$work/release/v9.9.9/talkover-9.9.9.tar.gz" "$work/release/v9.9.8/talkover-9.9.8.tar.gz"
+echo "0000  talkover-9.9.8.tar.gz" > "$work/release/v9.9.8/talkover-9.9.8.tar.gz.sha256"
+mkdir "$work/.git" # the runner is in a clone, which builds in its own ios/build
 echo 27.2 > "$FAKE/xcode"
 touch "$FAKE/pids"
 
@@ -86,8 +94,9 @@ if [[ $1 == build-for-testing ]]; then
     edit-during-build) echo edit >> TalkOverRunner/VoiceOverTests.swift ;;
     slow-build) sleep 1.5 ;;
   esac
-  mkdir -p build/Build/Products TalkOver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration
-  touch build/Build/Products/Fake.xctestrun
+  derived=${!#} # the folder after -derivedDataPath, the last argument
+  mkdir -p "$derived/Build/Products" TalkOver.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration
+  touch "$derived/Build/Products/Fake.xctestrun"
   exit
 fi
 
@@ -436,6 +445,29 @@ talkover doctor --udid $D > "$work/out" 2> "$work/err"
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
 check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
 echo 27.2 > "$FAKE/xcode"
+
+echo "# install.sh, and where an install builds"
+home=$work/home
+installer() { # the version
+  HOME=$home TALKOVER_DOWNLOAD=file://$work/release bash "$repo/install.sh" --version "$1" > "$work/out" 2> "$work/err"
+}
+temps=$(ls "$FAKE" | grep -c '^run\.')
+installer v9.9.8
+[[ $? == 1 && ! -e $home && $(ls "$FAKE" | grep -c '^run\.') == "$temps" ]] && said "does not match its sha256"
+check "install.sh, a wrong checksum: exit 1, nothing installed, and its temp folder is gone"
+installer 9.9.9 && grep -q -F 'export PATH="$HOME/.local/bin:$PATH"' "$work/out" &&
+  "$home/.local/bin/talkover" --help | grep -q '^Usage:'
+check "install.sh without ~/.local/bin: makes it, links talkover there, says what to add to PATH"
+"$home/.local/bin/talkover" walk --udid $A --bundle-id x > "$work/out" 2> "$work/err" && printed &&
+  said "Building the runner first, in $FAKE/talkover/" && [[ ! -e $home/.local/share/talkover/9.9.9/ios/build ]]
+check "a walk from the install builds in the cache, not in the install"
+"$home/.local/bin/talkover" doctor > "$work/out" 2> "$work/err" &&
+  grep -q -F "\"name\":\"runner\",\"ok\":true,\"detail\":\"Built in $FAKE/talkover/" "$work/out"
+check "doctor from the install looks for the runner where the walk built it"
+touch "$home/.local/share/talkover/9.9.9/left-over"
+PATH=$home/.local/bin:$PATH installer v9.9.9 && [[ ! -e $home/.local/share/talkover/9.9.9/left-over ]] &&
+  ! grep -q PATH "$work/out"
+check "install.sh a second time: replaces the first, and no word of PATH when ~/.local/bin is on it"
 
 echo "# A diff"
 walk=$repo/examples/settings/lines.jsonl
