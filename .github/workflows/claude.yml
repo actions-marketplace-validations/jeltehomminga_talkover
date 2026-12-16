@@ -43,8 +43,14 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # The defaults, written out so that an update of the action cannot change them unseen: skip pull requests
+          # from forks before any checkout, and on a pull request by someone without write access, deny commands
+          # that run its code and take .claude/, CLAUDE.md, AGENTS.md and .mcp.json from main.
+          allow_fork_prs: "false"
+          restrict_untrusted_prs: "true"
           # A strict list: besides the action's own tools for comments and commits, only edits in the checkout
-          # and these read-only git commands. Any other command is denied, as no one is there to approve it.
+          # and these two commands with no arguments (with arguments, git diff can read or write any file).
+          # Any other command is denied, as no one is there to approve it.
           claude_args: >-
             --permission-mode acceptEdits
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git status:*)"
+            --allowedTools "Bash(git status),Bash(git diff)"
