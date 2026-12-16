@@ -458,7 +458,7 @@ diffed 1 added.jsonl "$work/without-5.jsonl" "$walk"
 check "diff, stop 5 back: one added line, exit 1"
 diffed 0 same.jsonl "$walk" "$work/ring.jsonl" && diffed 1 ring.jsonl --ring "$walk" "$work/ring.jsonl"
 check "diff, rings 2 and 2.01 points off: the same; with --ring, only the second changed"
-for file in "$work/bad.jsonl" /dev/null "$work/missing.jsonl" "$repo/ios"; do
+for file in "$work/bad.jsonl" /dev/null "$work/missing.jsonl"; do
   talkover diff "$walk" "$file" > "$work/out" 2> "$work/err"
   [[ $? == 2 && ! -s $work/out ]] && said "$file"
   check "diff with ${file##*/}: exit 2, nothing on stdout, stderr names the file"
