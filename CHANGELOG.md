@@ -6,6 +6,10 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

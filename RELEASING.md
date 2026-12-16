@@ -6,6 +6,7 @@ The steps for a maintainer, in order. A pushed tag `v<version>` makes the releas
 
 1. Make the public repo `jeltehomminga/homebrew-tap` on GitHub, with a README and an empty `Formula/` folder. Homebrew finds it as `jeltehomminga/tap`.
 2. Users then install with `brew install jeltehomminga/tap/talkover`. Homebrew 7 loads a formula from a tap outside Homebrew only once it is trusted, so they run `brew trust --formula jeltehomminga/tap/talkover` first; the README says so.
+3. For the GitHub Marketplace, the owner accepts the GitHub Marketplace Developer Agreement once, with two-factor authentication on. The link to it shows next to the box in step 8 while it is not accepted.
 
 ## Each release
 
@@ -37,5 +38,6 @@ The steps for a maintainer, in order. A pushed tag `v<version>` makes the releas
    ```
 
    Commit and push the tap. Put the same `url` in `packaging/homebrew/talkover.rb` here, with the next commit.
+8. **List the action on the GitHub Marketplace**: on GitHub, open the release, click the pencil (Edit), tick "Publish this Action to the GitHub Marketplace", keep the categories Continuous integration and Testing, and click "Update release". A release that `release.yml` makes is not listed by itself, so each release needs this. Do not use the "Draft a release" button that GitHub shows on the repo's page: it makes a new release. To take a version off the Marketplace, edit its release and untick the box.
 
 The tap is updated by hand for now: two lines a release, and `brew test` runs before users get the new version. A workflow that does it would need a token that can write to the tap repo, kept as a secret; that is worth it once releases come often.
