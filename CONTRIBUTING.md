@@ -50,6 +50,10 @@ The docs are for everyone, also for people who use a screen reader:
 - No moving pictures, and no sound that plays by itself.
 - Plain words and short sentences.
 
+## What CI checks
+
+GitHub checks every pull request and every push to `main` ([`ci.yml`](.github/workflows/ci.yml)): the runner builds with Xcode 27.2, `ios/test-run.sh` passes, and the docs site builds, its recorded walks fit the schema, and axe finds no problems on its pages. A pull request is merged only when these checks are green. A real walk of Settings with VoiceOver runs only when a maintainer starts it by hand.
+
 ## Pull requests
 
 Keep a pull request to one change. Say what changed and why, paste the last lines of `ios/test-run.sh`, and sign off every commit. If the pull request changes what a command prints, update the docs and [CHANGELOG.md](CHANGELOG.md) too.
