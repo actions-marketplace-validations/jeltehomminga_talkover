@@ -1,7 +1,8 @@
 # Runs Claude Code when the repo's owner writes @claude in a comment on an issue or a pull request that someone
-# with write access opened. Claude reads that issue or pull request and the owner's comments, no other comments.
-# So no text from someone without write access reaches it: that text can carry instructions meant for an AI. It runs on the owner's own Claude plan, with the
-# secret CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`); without the secret, it skips every step.
+# with write access opened. Claude reads that issue or pull request and the comments of the owner and of this repo's
+# workflows (github-actions[bot]), no other comments. So no text from someone without write access reaches it:
+# that text can carry instructions meant for an AI. It runs on the owner's own Claude plan, with the secret
+# CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`); without the secret, it skips every step.
 # Claude pushes only to its own branch (claude/...) or the branch of the pull request, never to main, and opens no
 # pull request: it posts a link to open one. It uses this job's token, so no GitHub App is needed. Its comments
 # come from github-actions[bot], and its pushes start no CI: GitHub runs no workflow for a push made with this token.
@@ -45,7 +46,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          include_comments_by_actor: ${{ github.repository_owner }}
+          # The owner's comments, and those of this repo's workflows, such as Claude's own earlier answers.
+          include_comments_by_actor: ${{ github.repository_owner }},github-actions[bot]
           # The defaults, written out so that an update of the action cannot change them unseen: skip pull requests
           # from forks before any checkout, and on a pull request by someone without write access, deny commands
           # that run its code and take .claude/, CLAUDE.md, AGENTS.md and .mcp.json from main.

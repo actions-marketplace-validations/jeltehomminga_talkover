@@ -16,7 +16,7 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 
 ## Sign-off
 
-Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin, `git commit -s`). Flag a pull request with a commit that has none; `git rebase --signoff main` adds it.
+Every commit needs a `Signed-off-by:` line (the Developer Certificate of Origin, `git commit -s`). A maintainer checks the commits. Comment on it only when you can see a commit message without the line; `git rebase --signoff main` adds it.
 
 ## JSON lines
 

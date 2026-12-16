@@ -73,7 +73,7 @@ GitHub checks every pull request and every push to `main` ([`ci.yml`](.github/wo
 
 - Within an hour it gets labels for the folders it changes: `runner`, `docs`, `schema` or `ci`.
 - [Gemini Code Assist](https://github.com/apps/gemini-code-assist) reviews it, by the rules in [`.gemini/styleguide.md`](.gemini/styleguide.md): plain words, how JSON lines are written, when `schemaVersion` goes up, the shell habits, and a check for each change. Its comments are advice. Fix what helps, and answer the rest; a comment of the bot alone does not stop a merge.
-- On your first pull request, the checks start only after a maintainer has read the change and approved them, as GitHub asks for a new contributor.
+- On your first pull request, the checks may wait until a maintainer has read the change and approved them.
 - A maintainer looks at open pull requests once a week, and reviews one when CI is green and every commit is signed off. A pull request with red checks waits until they are green.
 
 ## Pull requests
