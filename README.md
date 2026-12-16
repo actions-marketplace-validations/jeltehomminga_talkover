@@ -20,7 +20,7 @@ by [Jelte Homminga](https://stellar-web.dev)
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/walk-still.png">
-    <img src=".github/assets/walk.gif" width="320" alt="VoiceOver's ring on the rows of Apple's Settings app, from Accessibility down to Home Screen &amp; App Library. The caption bar at the bottom shows what VoiceOver says at each row, such as Accessibility, Button.">
+    <img src=".github/assets/walk.gif" width="320" alt="VoiceOver's ring on a row of Apple's Settings app. The caption bar at the bottom shows what VoiceOver says there, such as Accessibility, Button.">
   </picture>
 </p>
 
@@ -41,19 +41,22 @@ Install with [Homebrew](https://brew.sh), then walk Apple's Settings app on a bo
 ```sh
 brew trust --formula jeltehomminga/tap/talkover
 brew install jeltehomminga/tap/talkover
-UDID=$(xcrun simctl list devices booted | grep -m1 -oE '[0-9A-F-]{36}')
+UDID=$(xcrun simctl list devices booted \
+  | grep -m1 -oE '[0-9A-F-]{36}')
 xcrun simctl launch "$UDID" com.apple.Preferences
 talkover walk --udid "$UDID" --bundle-id com.apple.Preferences \
   --max-moves 12 --pictures /tmp/settings-walk
 ```
 
+The first line lets Homebrew 7 install this one formula from a tap outside Homebrew, and nothing else. The `UDID` line takes the first booted simulator, and the next opens Settings on it.
+
 When something does not work, run `talkover doctor --udid "$UDID"` first. It says what to fix, and changes nothing.
 
-Other ways to install, what each line does and every command are on the [Quick start page](https://jeltehomminga.github.io/talkover/quick-start/).
+Other ways to install and every command are on the [Quick start page](https://jeltehomminga.github.io/talkover/quick-start/).
 
 ## What you get
 
-One JSON line per stop on stdout, between a `start` and an `end` line. Stop 4 of the walk above, here over several lines:
+One JSON line per stop on stdout, between a `start` and an `end` line, and with `--pictures` a screenshot of each stop. Stop 4 of the walk above, here over several lines:
 
 ```json
 {
@@ -63,7 +66,10 @@ One JSON line per stop on stdout, between a `start` and an `end` line. Stop 4 of
   "utterance": "Accessibility Button",
   "possiblyTruncated": false,
   "moved": true,
-  "ring": { "x": 16, "y": 345.33, "width": 370, "height": 52 },
+  "ring": {
+    "x": 16, "y": 345.33,
+    "width": 370, "height": 52
+  },
   "seconds": 0.51,
   "picture": "004.png"
 }
@@ -73,7 +79,7 @@ Every line and field: [JSON output](https://jeltehomminga.github.io/talkover/jso
 
 ## Hear it
 
-VoiceOver's own voice at all 13 stops of the walk of Settings: 32 seconds, with sound.
+VoiceOver's own voice at all 13 stops of the walk of Settings, with sound. GitHub's player starts muted: turn the sound on in the player, or [listen on the docs site](https://jeltehomminga.github.io/talkover/#what-voiceover-said-in-settings).
 
 <!-- The clip goes here. Replace the next line with the link that GitHub makes when talkover-settings-walk.mp4 is dragged into GitHub's web editor, on a line of its own. -->
 <a href="https://jeltehomminga.github.io/talkover/#what-voiceover-said-in-settings"><img src=".github/assets/hear-it.png" width="360" alt="Hear VoiceOver: 13 stops, 32 seconds, with sound. Opens the recording on the docs site."></a>
@@ -95,7 +101,7 @@ VoiceOver's own voice at all 13 stops of the walk of Settings: 32 seconds, with 
 12. Screen Time Button
 13. Passcode Button
 
-The text of stop 2 ends inside a word. It is 64 characters long, where the text that VoiceOver gives a test is sometimes cut, so its line says `"possiblyTruncated":true`. In the recording, stop 2 is heard in full. The command and the JSON lines are in [the Settings example](examples/settings/transcript.md).
+The text of stop 2 ends inside a word. It is 64 characters long, where the text that VoiceOver gives a test is sometimes cut, so its line says `"possiblyTruncated":true`. In the recording, stop 2 is heard in full: "Apple Account, Sign in to access your iCloud data, the App Store, Apple services, and more". The command and the JSON lines are in [the Settings example](examples/settings/transcript.md).
 
 </details>
 

@@ -112,7 +112,7 @@ ios/run.sh doctor [--udid <udid>]
 bin/talkover diff [--ring] <before.jsonl> <after.jsonl>
 ```
 
-`bin/talkover`, which is `talkover` in an install, takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints them with three examples and the exit codes.
+`bin/talkover`, which is `talkover` in an install, takes the same commands: `bin/talkover walk …`, `bin/talkover doctor`. `bin/talkover --help` prints the commands of `run.sh` with three examples and the exit codes. `bin/talkover diff --help` prints the options of `diff`, an example and its exit codes.
 
 - **`walk`** gives what VoiceOver says at each stop.
 - **`audit`** runs Apple's accessibility audit.
