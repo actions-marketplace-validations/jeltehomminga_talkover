@@ -1,8 +1,8 @@
 ---
 name: talkover
-description: Walks an iOS app in the iOS Simulator with real VoiceOver, using TalkOver, and reads what VoiceOver said at each stop from the JSON lines it prints. Use when someone wants to know what VoiceOver says in their app and in which order, which elements it reads without words, or wants that as evidence for an accessibility review. Needs a Mac with Xcode 27.2 and a booted iOS 27.2 simulator.
+description: Walks an iOS app in the iOS Simulator with real VoiceOver, using TalkOver, and reads what VoiceOver said at each stop from the JSON lines it prints. Use when someone wants to know what VoiceOver says in their app and in which order, which elements it reads without words, or wants that as evidence for an accessibility review. Needs a Mac with Xcode 27.2 or later and a booted simulator with iOS 27.2 or later.
 license: Apache-2.0
-compatibility: macOS with Xcode 27.2, a booted simulator with iOS 27.2, and a clone of TalkOver (https://github.com/jeltehomminga/talkover). zsh, jq, lockf and perl come with macOS.
+compatibility: macOS with Xcode 27.2 or later, a booted simulator with iOS 27.2 or later (tried on Xcode 27.2 and 27.3, with iOS 27.2), and a clone of TalkOver (https://github.com/jeltehomminga/talkover). zsh, jq, lockf and perl come with macOS.
 ---
 
 # TalkOver: what VoiceOver says
@@ -29,7 +29,7 @@ If none works, ask the user where their clone is, or whether to clone https://gi
 
 ## Before a walk
 
-1. Run `talkover doctor --udid <udid>`. It checks the Mac, Xcode, the iOS 27.2 runtime, the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 1: tell the user each `fix`, and do not change their Xcode or simulators yourself. Without `--udid`, doctor lists the booted simulators with iOS 27.2. `xcrun simctl list devices booted` shows the UDIDs too.
+1. Run `talkover doctor --udid <udid>`. It checks the Mac, Xcode and the iOS runtime (27.2 or later), the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 1: tell the user each `fix`, and do not change their Xcode or simulators yourself. Without `--udid`, doctor lists the booted simulators with iOS 27.2 or later. `xcrun simctl list devices booted` shows the UDIDs too.
 2. The app must be running, on the screen to read. TalkOver does not start it. `xcrun simctl launch <udid> <bundle-id>` starts an app that is installed.
 3. A walk starts on the screen as it is, scrolled as it is. To walk from the top, ask the user first, because the app loses its state; then `xcrun simctl terminate <udid> <bundle-id>`, and launch it again.
 4. VoiceOver speaks aloud on the Mac during a walk. Tell the user before you start one.

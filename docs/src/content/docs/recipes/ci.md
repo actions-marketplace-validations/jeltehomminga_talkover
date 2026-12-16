@@ -7,7 +7,7 @@ description: Keep the lines of a known-good walk in the app's repo, walk again i
 
 ## Keep a known-good walk
 
-Walk the screen once, on a booted simulator with iOS 27.2, with the app open on the screen, as in the [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) or [UIKit](/talkover/recipes/uikit/) recipe. From a clone of TalkOver:
+Walk the screen once, on a booted simulator with iOS 27.2 or later, with the app open on the screen, as in the [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) or [UIKit](/talkover/recipes/uikit/) recipe. From a clone of TalkOver:
 
 ```sh
 bin/talkover walk --udid "$UDID" --bundle-id com.example.basket --max-moves 30 > walk.jsonl
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The image's default is another Xcode; TalkOver needs 27.2.
+      # The image's default is another Xcode. TalkOver needs 27.2 or later; 27.2 was tried on this runner.
       - run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - name: Make and boot an iPhone simulator with iOS 27.2
         id: simulator
@@ -73,7 +73,7 @@ The step fails when an input is wrong or the baseline cannot be read, when `doct
 
 | Input | Default | Meaning |
 |---|---|---|
-| `udid` | | The booted simulator with iOS 27.2, with the app open |
+| `udid` | | The booted simulator with iOS 27.2 or later, with the app open |
 | `bundle-id` | | The app |
 | `max-moves` | `200` | The walk stops after this many moves forward. Keep it the same as for the known-good walk |
 | `pause` | `0` | Seconds to wait at each stop |
@@ -90,7 +90,7 @@ TalkOver's own [walk job in `ci.yml`](https://github.com/jeltehomminga/talkover/
 
 ## Walk and compare in another CI
 
-The job runs on a Mac with Xcode 27.2, a booted simulator with iOS 27.2, the app installed and open on the same screen, and a clone of TalkOver:
+The job runs on a Mac with Xcode 27.2 or later, a booted simulator with iOS 27.2 or later, the app installed and open on the same screen, and a clone of TalkOver:
 
 ```sh
 bin/talkover walk --udid "$UDID" --bundle-id com.example.basket --max-moves 30 > walk.jsonl

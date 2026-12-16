@@ -101,7 +101,7 @@ voiceover_on() {
 # Whether this Mac can run TalkOver: one JSON line per check, then an end line. It changes nothing and holds no lock.
 doctor() {
   local -a failed booted named
-  local -aU runtimes # this Mac has two runtimes of iOS 27.2
+  local -aU runtimes # a Mac can have two runtimes of the same iOS version
   local checks=0 name line header verdict
   json() { # a JSON string
     local text=${1//\\/\\\\}
