@@ -9,6 +9,12 @@ The npm package `talkover` has a JavaScript API next to its command. It starts t
 npm install --save-dev talkover
 ```
 
+The package has two builds of the same code: an ES module for `import`, and CommonJS for `require()`. Node, Jest and TypeScript pick the one that fits, with its types:
+
+```js
+const { walkAll } = require('talkover');
+```
+
 ## walkAll()
 
 Walks the screen and returns every stop:
@@ -86,19 +92,14 @@ try {
 }
 ```
 
+Each of the two builds has its own `TalkOverError` class, and `instanceof` only knows the class of the build that the same code loaded. So load `talkover` one way in a process, all with `import` or all with `require()`. Where that is not sure, test `error.name === 'TalkOverError'` and `exitCode` instead.
+
 ## In Jest
 
-`talkover` is an ES module. Jest loads one only with Node's `--experimental-vm-modules`, in a test file that Jest treats as ESM, for instance in a folder whose `package.json` says `"type": "module"`:
-
-```json
-{
-  "type": "module",
-  "scripts": { "test": "NODE_OPTIONS=--experimental-vm-modules jest" }
-}
-```
+Jest loads `talkover` with `require()`, with no flag and no change to its setup, also the Jest setup of an Expo app with `jest-expo`. In such an app a test file may write `import`, because the app's Babel setup turns it into `require()`. Jest without Babel needs `require()` itself, as in `examples/jest/`:
 
 ```js
-import { walkAll } from 'talkover';
+const { walkAll } = require('talkover');
 
 test('VoiceOver starts at the heading of Settings', async () => {
   const stops = await walkAll({ bundleId: 'com.apple.Preferences', maxSteps: 5 });

@@ -94,7 +94,7 @@ const stops = await walkAll({ bundleId: 'com.apple.Preferences', maxSteps: 12 })
 console.log(stops.map((stop) => stop.utterance));
 ```
 
-`walk()` yields each stop as it comes. An `AbortSignal` or a `break` stops the walk, and TalkOver turns VoiceOver off before the loop ends: [JavaScript API](https://jeltehomminga.github.io/talkover/javascript-api/).
+`require('talkover')` works too, so a React Native or Expo app's own Jest setup loads it with no flag. `walk()` yields each stop as it comes. An `AbortSignal` or a `break` stops the walk, and TalkOver turns VoiceOver off before the loop ends: [JavaScript API](https://jeltehomminga.github.io/talkover/javascript-api/).
 
 ## Hear it
 

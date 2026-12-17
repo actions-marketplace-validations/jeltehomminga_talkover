@@ -24,12 +24,16 @@ Small changes, each with its checks in `ios/test-run.sh`:
 ```
 package.json          name talkover, version = Run.swift's, Apache-2.0, "type": "module",
                       "os": ["darwin"], "engines": {"node": ">=20"}, "bin": {"talkover": "dist/cli.js"},
-                      "exports" and "types" for dist/index.js, "files" as below, no postinstall
+                      "exports": import gives dist/index.js, require gives dist/cjs/index.js, each with its
+                      types; "files" as below, no postinstall
 tsconfig.json         plain tsc, module nodenext, declarations on; no bundler
+tsconfig.cjs.json     the CommonJS build of src/index.ts and what it imports, in dist/cjs, with a
+                      package.json there that says "type": "commonjs"; the command stays an ES module
 src/cli.ts            the npx command
 src/index.ts          walk(), walkAll(), the types
 src/engine.ts         starts run.sh, reads its lines, stops it
 src/environment.ts    the guard: macOS, Xcode, iOS runtime
+src/root.cts          the package folder, from __dirname: CommonJS, so that both builds can load it
 src/cache.ts          the build folder and cache clear
 test/*.test.ts        node:test, no test framework to install; Node's type stripping runs them (22.18 or later)
 examples/jest/        its own package.json; not in the package
@@ -75,7 +79,8 @@ const stops: Utterance[] = await walkAll({ bundleId: 'com.apple.Preferences', ud
 - **Unit** (`npm test`, no simulator): the command's arguments, the cache path, the guard with fakes of `xcodebuild` and `xcrun` in front of `PATH` (as `ios/test-run.sh` does it), `cache clear`, the line parser, abort and cleanup against a fake `run.sh`, and the list of packed files.
 - **`ios/test-run.sh`**: the new `run.sh` behaviour above, next to the 144 checks of today.
 - **e2e**, only with `TALKOVER_E2E=1` and `TALKOVER_UDID` set: `walk()` of Settings, aborted after 3 stops; the first stop says "Settings", the loop throws an `AbortError`, and VoiceOver is off afterwards. A real walk: VoiceOver speaks aloud.
-- **`examples/jest`**: a Jest test that walks Settings with `walkAll()` and `maxSteps: 5`, and checks the first stop and that every stop has words, skipped unless `TALKOVER_E2E=1`. Jest loads an ES module only with `--experimental-vm-modules`, on any Node, so its `npm test` passes that flag.
+- **`examples/jest`**: a Jest test that walks Settings with `walkAll()` and `maxSteps: 5`, and checks the first stop and that every stop has words, skipped unless `TALKOVER_E2E=1`. Plain CommonJS with `require('talkover')`, without `--experimental-vm-modules`: Jest loads packages with `require`, and refuses an ES module there unless that flag is set.
+- **CommonJS build** (`npm test`): `require('talkover')` gives the build in `dist/cjs`, `walkAll()` through it against the fake `run.sh`, and a TypeScript check of a `.cts` file that requires the package.
 
 ## CI and release
 

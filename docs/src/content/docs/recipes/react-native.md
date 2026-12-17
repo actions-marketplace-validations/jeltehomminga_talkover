@@ -124,15 +124,7 @@ Find your labels in the list, each with its role word after it. A stop that prin
 
 ## In a Jest test
 
-The npm package has a [JavaScript API](/talkover/javascript-api/) too. Keep the walks in a Jest project of their own, next to the app, because the package is an ES module and Jest loads it only with `--experimental-vm-modules`; the preset of a React Native app compiles tests for another setup. TalkOver's repo has one in `examples/jest/`, which walks Settings:
-
-```json
-{
-  "type": "module",
-  "scripts": { "test": "NODE_OPTIONS=--experimental-vm-modules jest" },
-  "devDependencies": { "jest": "^30.5.2", "talkover": "^0.8.0" }
-}
-```
+The npm package has a [JavaScript API](/talkover/javascript-api/) too, and the app's own Jest setup loads it as it is, with no flag: for instance `jest-expo`, the preset of an Expo app. Add it with `npm install --save-dev talkover`, and write a test:
 
 ```js
 import { walkAll } from 'talkover';
@@ -143,4 +135,4 @@ test('the basket names what goes', async () => {
 }, 120_000);
 ```
 
-Start the app on the right screen before the test, as above. A walk takes up to a minute, and VoiceOver speaks aloud.
+Start the app on the right screen before the test, as above. A walk takes up to a minute, and VoiceOver speaks aloud. TalkOver's repo has a plain Jest example in `examples/jest/`, which walks Settings.
