@@ -5,12 +5,11 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { root } from './root.cjs';
+
+export { root };
 
 export const docs = 'https://jeltehomminga.github.io/talkover/quick-start/';
-
-/** The folder of the package, with bin/, ios/ and package.json. */
-export const root = fileURLToPath(new URL('..', import.meta.url));
 
 export const version: string = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 

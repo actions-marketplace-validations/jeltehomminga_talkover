@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { cleanup, env, home, kept, pkg, repo, reset, setOldest } from './fakes.ts';
@@ -99,8 +99,8 @@ test('the packed files: dist, the sources of the runner and run.sh, and nothing 
   const sources = execFileSync('git', ['ls-files', 'bin/talkover', 'lib/diff.zsh', 'ios/run.sh', 'ios/TalkOverRunner',
     'ios/TalkOver.xcodeproj/project.pbxproj', 'ios/TalkOver.xcodeproj/xcshareddata', 'schema', 'LICENSE', 'NOTICE',
     'README.md', 'package.json'], { cwd: repo, encoding: 'utf8' }).trim().split('\n');
-  const expected = [...sources, ...readdirSync(join(repo, 'dist')).map((file) => `dist/${file}`)].sort();
+  const dist = [...['cache', 'cli', 'engine', 'environment', 'index'].flatMap((name) => [`${name}.d.ts`, `${name}.js`]),
+    'root.cjs', 'root.d.cts'];
+  const expected = [...sources, ...dist.map((file) => `dist/${file}`)].sort();
   assert.deepEqual(packed[0].files.map((file: { path: string }) => file.path).sort(), expected);
-  assert.deepEqual(readdirSync(join(repo, 'dist')).sort(),
-    ['cache', 'cli', 'engine', 'environment', 'index'].flatMap((name) => [`${name}.d.ts`, `${name}.js`]).sort());
 });
