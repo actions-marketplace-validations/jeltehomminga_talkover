@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+// The talkover command of npm: --help, --version and cache clear here; every other command goes to bin/talkover,
+// with stdin, stdout and stderr passed through, after the guard for the commands that start the runner.
+import { buildDir, cacheRoot, clearCache } from './cache.js';
+import { start } from './engine.js';
+import { checkEnvironment, docs, oldest, TalkOverError, version, xcode } from './environment.js';
+
+const help = () => `TalkOver drives real VoiceOver in a booted iOS Simulator and prints what it says, as JSON lines.
+
+Usage: talkover walk [--udid <udid>] --bundle-id <id> [--max-steps n] [--max-repeats n] [--max-silent n]
+                     [--pause seconds] [--pictures folder] [--out file]
+       talkover audit [--udid <udid>] --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
+       talkover tree [--udid <udid>] --bundle-id <id> [--out file]
+       talkover turn [--udid <udid>] --orientation portrait|landscape
+       talkover doctor [--udid <udid>]
+       talkover diff [--ring] <before.jsonl> <after.jsonl>
+       talkover cache clear
+       talkover --version
+Without --udid, a command uses the one booted simulator with iOS ${oldest()} or later.
+--verbose, with any command: also xcodebuild's output on stderr, and the stack of an unexpected error.
+The first walk builds the runner, in 5 to 10 seconds, in ~/Library/Caches/talkover; cache clear removes it.
+
+Example, with Settings open on a booted iPhone simulator:
+  npx talkover walk --bundle-id com.apple.Preferences --max-steps 12
+
+Exit codes:
+  0      the command ran to its end, also at a limit; doctor: every check passed
+  1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped
+  2      not ready: no macOS, Xcode or iOS older than ${oldest()}, the simulator not booted or not found; doctor: a check failed
+  128+n  signal n came before the runner started; 130 for Ctrl-C
+talkover diff has its own: 0 the same, 1 different, 2 a file it cannot read or a wrong option.
+
+The lines, the commands and every option: https://jeltehomminga.github.io/talkover/
+`;
+
+async function main(args: string[], verbose: boolean): Promise<number> {
+  const env: Record<string, string> = {};
+  switch (args[0]) {
+    case undefined:
+    case 'help':
+    case '--help':
+    case '-h':
+      process.stdout.write(help());
+      return 0;
+    case '--version':
+      process.stdout.write(`${version}\n`);
+      return 0;
+    case 'cache': {
+      if (args[1] !== 'clear' || args.length > 2) throw new TalkOverError('Usage: talkover cache clear', 1);
+      const removed = clearCache();
+      console.error(removed ? `Removed ${removed}.` : `Nothing to remove: ${cacheRoot()} is not there.`);
+      return 0;
+    }
+    case 'walk':
+    case 'audit':
+    case 'tree':
+    case 'turn':
+      env.TALKOVER_BUILD_DIR = buildDir(checkEnvironment());
+      break;
+    case 'doctor': {
+      // No guard: doctor says itself what is missing. Without Xcode run.sh looks in its own folder.
+      const build = xcode()?.build;
+      if (build) env.TALKOVER_BUILD_DIR = buildDir(build);
+      break;
+    }
+  }
+  const run = start(args, { env, verbose, stdout: 'inherit' });
+  // Ctrl+C in a terminal reaches run.sh too; a signal sent to this process alone is passed on. run.sh stops once.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => run.child.kill(signal));
+  return run.exited;
+}
+
+const argv = process.argv.slice(2);
+const verbose = argv.includes('--verbose');
+main(
+  argv.filter((arg) => arg !== '--verbose'),
+  verbose,
+).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    const exitCode = error instanceof TalkOverError ? error.exitCode : 1;
+    const message = error instanceof Error ? (verbose && error.stack) || error.message : String(error);
+    console.error(exitCode === 2 ? `${message} How to set it up: ${docs}` : message);
+    process.exitCode = exitCode;
+  },
+);
