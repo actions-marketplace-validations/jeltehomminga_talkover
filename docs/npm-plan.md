@@ -13,7 +13,7 @@ Decided with the maintainer on 2026-12-17:
 
 Small changes, each with its checks in `ios/test-run.sh`:
 
-1. `TALKOVER_BUILD_DIR`: when set, the runner is built there instead of in `ios/build` or the user's cache folder. Nothing else changes in how it builds: still `xcodebuild build-for-testing` for `generic/platform=iOS Simulator`, no signing, only when the sources are newer than the last build.
+1. `TALKOVER_BUILD_DIR`: when set, the runner is built there instead of in `ios/build` or the user's cache folder; `doctor` looks there too, and a relative path is relative to the caller. Nothing else changes in how it builds: still `xcodebuild build-for-testing` for `generic/platform=iOS Simulator`, no signing, only when the sources are newer than the last build.
 2. `walk --max-steps N`: the same as `--max-moves N` (the walk stops after N moves of VoiceOver). Both are accepted; giving both is an error.
 3. `--out <file>` for `walk`, `audit` and `tree`: the JSON lines go into that file, made or overwritten, instead of stdout. Relative to the caller's folder, as `--pictures` is.
 4. `--udid` may be left out of `walk`, `audit`, `tree` and `turn`: with exactly one booted simulator with iOS 27.2 or later, that one is used and stderr says which; with none or several, exit 2 with the list. `doctor` already finds them; the walk shares that code.
@@ -31,11 +31,11 @@ src/index.ts          walk(), walkAll(), the types
 src/engine.ts         starts run.sh, reads its lines, stops it
 src/environment.ts    the guard: macOS, Xcode, iOS runtime
 src/cache.ts          the build folder and cache clear
-test/*.test.ts        node:test, no test framework to install
+test/*.test.ts        node:test, no test framework to install; Node's type stripping runs them (22.18 or later)
 examples/jest/        its own package.json; not in the package
 ```
 
-Runtime dependencies: none. Dev dependencies: `typescript` and `@types/node`. Tests run with Node's own `node --test` on the built files.
+Runtime dependencies: none. Dev dependencies: `typescript` and `@types/node`. Tests run with Node's own `node --test`, on a copy of the built files with a fake `bin/talkover`.
 
 `files`: `dist`, `bin/talkover`, `lib/diff.zsh`, `ios/run.sh`, `ios/TalkOverRunner`, `ios/TalkOver.xcodeproj/project.pbxproj`, `ios/TalkOver.xcodeproj/xcshareddata`, `schema`, `LICENSE`, `NOTICE`, `README.md`. Never `ios/build`, `xcuserdata`, `docs`, `examples` or `.github`. A test runs `npm pack --dry-run --json` and compares the list of files with the list it expects.
 
@@ -74,13 +74,13 @@ const stops: Utterance[] = await walkAll({ bundleId: 'com.apple.Preferences', ud
 
 - **Unit** (`npm test`, no simulator): the command's arguments, the cache path, the guard with fakes of `xcodebuild` and `xcrun` in front of `PATH` (as `ios/test-run.sh` does it), `cache clear`, the line parser, abort and cleanup against a fake `run.sh`, and the list of packed files.
 - **`ios/test-run.sh`**: the new `run.sh` behaviour above, next to the 144 checks of today.
-- **e2e**, only with `TALKOVER_E2E=1` and `TALKOVER_UDID` set: `walkAll()` of Settings with `maxSteps: 5`; the first stop says "Settings" and VoiceOver is off afterwards. A real walk: VoiceOver speaks aloud.
-- **`examples/jest`**: a Jest test that walks Settings and checks the first stops and that every stop has words, skipped unless `TALKOVER_E2E=1`.
+- **e2e**, only with `TALKOVER_E2E=1` and `TALKOVER_UDID` set: `walk()` of Settings, aborted after 3 stops; the first stop says "Settings", the loop throws an `AbortError`, and VoiceOver is off afterwards. A real walk: VoiceOver speaks aloud.
+- **`examples/jest`**: a Jest test that walks Settings with `walkAll()` and `maxSteps: 5`, and checks the first stop and that every stop has words, skipped unless `TALKOVER_E2E=1`. Jest loads an ES module only with `--experimental-vm-modules`, on any Node, so its `npm test` passes that flag.
 
 ## CI and release
 
 - `ci.yml` gets a job **npm package** on the same macOS runner as the runner job: Node 22, `npm ci`, `npm run build`, `npm test`, `npm pack --dry-run`.
-- `release.yml`: the first job also checks `package.json`'s version against the tag. A new job `npm` (needs `release`, `permissions: contents: read, id-token: write`) sets up Node 24 with `registry-url: https://registry.npmjs.org`, checks that npm is 11.5.1 or later, runs `npm ci` and `npm test`, and runs `npm publish`. Trusted publishing (OIDC) adds provenance on its own; there is no `NPM_TOKEN`. When that version is on npm already, the job says so and succeeds without publishing.
+- `release.yml`: the first job also checks `package.json`'s version against the tag. A new job `npm` (on `xcode-27`, the GitHub-hosted Mac of CI; needs `release`, `permissions: contents: read, id-token: write`) sets up Node 24 with `registry-url: https://registry.npmjs.org`, checks that npm is 11.5.1 or later, runs `npm ci` and `npm test`, and runs `npm publish`. Trusted publishing (OIDC) adds provenance on its own; there is no `NPM_TOKEN`. When that version is on npm already, the job says so and succeeds without publishing.
 - `package.json`'s `repository.url` must match `https://github.com/jeltehomminga/talkover` exactly, or npm refuses the provenance.
 
 **The first publish is by hand.** npm sets up a trusted publisher only for a package that already exists (`npm trust` says so; npmjs.com shows the setting on the package's own page), and a new trusted publisher must publish within 2 days. So 0.8.0 goes up once with `npm publish` from the maintainer's Mac, from the tagged commit, without provenance. Then the maintainer adds the trusted publisher on npmjs.com, and turns on "Require two-factor authentication and disallow tokens", shortly before tagging 0.8.1. Releases from 0.8.1 on come from CI, with provenance. `RELEASING.md` gets these steps.

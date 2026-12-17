@@ -1,6 +1,8 @@
 # Releasing TalkOver
 
-The steps for a maintainer, in order. A pushed tag `v<version>` makes the release: `.github/workflows/release.yml` builds a tarball of the tagged files, without `docs/`, `examples/*.m4a`, `.github/` and `packaging/`, with its `sha256`, and creates a GitHub Release with both files and the notes from that version's part of `CHANGELOG.md`. Homebrew and `install.sh` install from that tarball.
+The steps for a maintainer, in order. A pushed tag `v<version>` makes the release: `.github/workflows/release.yml` builds a tarball of the tagged files, without `docs/`, `examples/*.m4a`, `.github/` and `packaging/`, with its `sha256`, and creates a GitHub Release with both files and the notes from that version's part of `CHANGELOG.md`. Homebrew and `install.sh` install from that tarball. Then its job `npm` publishes the npm package `talkover` of the same version, unless that version is on npm already.
+
+Every command and click on this page is for the maintainer alone: each one changes something that others see (a push, a tag, a release, npm, a tap, a repo setting).
 
 ## Once, before the first release
 
@@ -19,7 +21,7 @@ The steps for a maintainer, in order. A pushed tag `v<version>` makes the releas
    ```
 
    The first release links to its own page: `0.6.0` was never tagged, and a compare link needs a tag or a commit at both ends, so `[0.6.0]` stays without a link. From the second release on, a version compares with the one before it: `[0.8.0]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...v0.8.0`.
-3. **The runner's version**: `static let version` in `ios/TalkOverRunner/Run.swift`, which every `start` line prints. The workflow stops when it differs from the tag.
+3. **The versions**: `static let version` in `ios/TalkOverRunner/Run.swift`, which every `start` line prints, and the version of the npm package in `package.json` and `package-lock.json`, which `npm version 0.7.0 --no-git-tag-version` sets. The workflow stops when one of them differs from the tag, and `npm test` checks that `package.json` and `Run.swift` agree.
 4. **Commit and push**: `git commit -s -m "TalkOver 0.7.0"`, push to `main`, and wait until CI passes.
 5. **Tag and push the tag**:
 
@@ -28,7 +30,8 @@ The steps for a maintainer, in order. A pushed tag `v<version>` makes the releas
    git push origin v0.7.0
    ```
 
-6. **Check the release**: the Release workflow passes, and the release has `talkover-0.7.0.tar.gz`, `talkover-0.7.0.tar.gz.sha256` and the notes. Try `bash install.sh --version v0.7.0`, then `talkover doctor`.
+   For 0.8.0, publish to npm by hand between these two commands, as [the first publish](#080-the-first-publish-by-hand) says.
+6. **Check the release**: the Release workflow passes, and the release has `talkover-0.7.0.tar.gz`, `talkover-0.7.0.tar.gz.sha256` and the notes. Try `bash install.sh --version v0.7.0`, then `talkover doctor`. Its job `npm` published the version, or said with a notice that it was on npm already; [check npm](#check-npm).
 7. **Update the tap**: in `jeltehomminga/homebrew-tap`, `Formula/talkover.rb` is `packaging/homebrew/talkover.rb` with the new `url` and the `sha256` from the release's `.sha256` file (never one computed from a tarball made elsewhere: another git can compress it differently). Then:
 
    ```sh
@@ -41,3 +44,61 @@ The steps for a maintainer, in order. A pushed tag `v<version>` makes the releas
 8. **List the action on the GitHub Marketplace**: on GitHub, open the release, click the pencil (Edit), tick "Publish this Action to the GitHub Marketplace", keep the categories Continuous integration and Testing, and click "Update release". A release that `release.yml` makes is not listed by itself, so each release needs this. Do not use the "Draft a release" button that GitHub shows on the repo's page: it makes a new release. To take a version off the Marketplace, edit its release and untick the box.
 
 The tap is updated by hand for now: two lines a release, and `brew test` runs before users get the new version. A workflow that does it would need a token that can write to the tap repo, kept as a secret; that is worth it once releases come often.
+
+## npm
+
+The npm package `talkover` holds `dist/`, `bin/talkover`, `lib/diff.zsh`, `ios/run.sh`, the runner's sources and the schemas: the `files` of `package.json`. The job `npm` of `release.yml` publishes it with trusted publishing: npm takes GitHub's OpenID Connect token of that job instead of an npm token, and adds provenance by itself. npm sets a trusted publisher up only for a package that is on npm already, and a new trusted publisher has to publish within 2 days. So 0.8.0 goes up once by hand, from the maintainer's Mac, and CI publishes from 0.8.1 on.
+
+### 0.8.0: the first publish, by hand
+
+In this order, all by the maintainer:
+
+1. **The release commit**: `## [Unreleased]` becomes `## [0.8.0] - YYYY-MM-DD` in `CHANGELOG.md`, with the links at the bottom; `static let version = "0.8.0"` in `Run.swift`; and `npm version 0.8.0 --no-git-tag-version`, which raises `package.json` and `package-lock.json`. Then `ios/test-run.sh`, `tests/action-test.sh`, `npm ci && npm run build && npm test`, and:
+
+   ```sh
+   git commit -s -am "TalkOver 0.8.0"
+   git push origin main        # and wait until CI passes
+   ```
+
+2. **The tag, only on this Mac for now**:
+
+   ```sh
+   git tag -a v0.8.0 -m "TalkOver 0.8.0"
+   ```
+
+3. **Publish from a worktree of the tag**, so that nothing else of the clone gets in:
+
+   ```sh
+   git worktree add ../talkover-v0.8.0 v0.8.0
+   cd ../talkover-v0.8.0
+   npm ci
+   npm publish --dry-run       # the files: dist/, bin/talkover, lib/diff.zsh, ios/, schema/, LICENSE, NOTICE, README.md, package.json
+   npm login                   # once; with two-factor authentication on the npm account
+   npm publish --access public # asks for the one-time code; prepack builds dist/ first
+   cd - && git worktree remove ../talkover-v0.8.0
+   ```
+
+   This publish has no provenance: provenance comes only from CI.
+
+4. **Push the tag**: `git push origin v0.8.0`. The Release workflow makes the GitHub Release, and its job `npm` finds 0.8.0 on npm and ends with the notice "talkover 0.8.0 is on npm already, so this job publishes nothing."
+5. **The tap and the Marketplace**, as steps 7 and 8 above.
+
+### Check npm
+
+After each release:
+
+- `npm view talkover` shows the new version as `latest`, and `npm view talkover@0.8.0 dist.tarball` its tarball.
+- In an empty folder: `npx talkover@0.8.0 --version` prints `0.8.0`, and `npx talkover@0.8.0 doctor` runs its checks; its `runner` line names `~/Library/Caches/talkover/<Xcode build>/0.8.0/`.
+- https://www.npmjs.com/package/talkover shows the README, the licence and the repository.
+- The Release workflow's job `npm`: for 0.8.0 skipped with its notice, from 0.8.1 on a publish.
+
+### From 0.8.1: trusted publishing
+
+On the day of 0.8.1, shortly before its tag, because a new trusted publisher must publish within 2 days:
+
+1. On https://www.npmjs.com/package/talkover, Settings, Trusted publishing, choose GitHub Actions, and fill in: organization or user `jeltehomminga`, repository `talkover`, workflow file name `release.yml`, environment empty. Allow `npm publish`.
+2. Under Publishing access on the same page, choose "Require two-factor authentication and disallow tokens", and save. No token is needed any more, also not on the maintainer's Mac.
+3. Release 0.8.1 with the steps of "Each release", without a publish by hand: the job `npm` publishes, with Node 24 and npm 11.5.1 or later, which trusted publishing needs. The `repository.url` of `package.json` has to stay `git+https://github.com/jeltehomminga/talkover.git`, or npm refuses the provenance.
+4. **See the provenance**: npmjs.com shows a provenance badge and the workflow run next to the version, and in a project that installs `talkover@0.8.1`, `npm audit signatures` says that it has a verified attestation.
+
+When the job `npm` fails, the GitHub Release is already there. Fix the cause and run the failed job again from the workflow run's page: it publishes only when that version is not on npm yet.
