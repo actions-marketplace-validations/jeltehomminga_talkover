@@ -38,7 +38,9 @@ To compare two walks, without a simulator: ${here:h}/bin/talkover diff --help
 The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
 Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
-  1      it could not run, ended with an error or was stopped; doctor: a check failed. stderr says why
+  1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped. stderr says why
+  2      not ready: Xcode older than $oldest, the simulator not booted, not found or older than iOS $oldest, none or
+         several booted without --udid; doctor: a check failed. stderr says why
   128+n  signal n came during the checks or the build, before the runner started; 130 for Ctrl-C"
 usage+=$'\n'"$0 --help gives examples and the exit codes."
 
@@ -199,7 +201,7 @@ doctor() {
   (($#failed)) && verdict=false
   for name in $failed; do line+="${line:+,}\"$name\""; done
   print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
-  (($#failed)) && fail "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
+  (($#failed)) && not_ready "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
   say "All $checks checks passed."
   exit 0
 }
@@ -287,8 +289,8 @@ lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turn
 
 cd "$here" || exit 1
 
-check_xcode || fail "$problem"$'\n'"$why"
-check_simulator || fail "$problem"$'\n'"$why"
+check_xcode || not_ready "$problem"$'\n'"$why"
+check_simulator || not_ready "$problem"$'\n'"$why"
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 [[ -z $out ]] || exec 1> "$out" || fail "The file for the lines cannot be made: $out"

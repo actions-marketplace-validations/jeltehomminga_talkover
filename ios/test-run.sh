@@ -255,14 +255,14 @@ refused "--orientation has to be portrait or landscape, not upside-down" turn --
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
 FAKE_MODE=none-booted unready "No simulator with iOS 27.2 or later is booted." walk --bundle-id x
 FAKE_MODE=two-booted unready "Give --udid: 2 simulators with iOS 27.2 or later are booted: $A (iOS 27.2), $B (iOS 27.2)." walk --bundle-id x
-refused "not booted or does not exist" walk --udid $D --bundle-id x
-refused "$C has iOS 27.0" walk --udid $C --bundle-id x
+unready "not booted or does not exist" walk --udid $D --bundle-id x
+unready "$C has iOS 27.0" walk --udid $C --bundle-id x
 for found in 27.1 26.5; do
   echo $found > "$FAKE/xcode"
-  refused "needs Xcode 27.2 or later. xcodebuild -version says: Xcode $found" walk --udid $A --bundle-id x
+  unready "needs Xcode 27.2 or later. xcodebuild -version says: Xcode $found" walk --udid $A --bundle-id x
   echo 27.2 > "$FAKE/xcode"
   echo $found > "$FAKE/ios"
-  refused "needs a simulator with iOS 27.2 or later. $A has iOS $found." walk --udid $A --bundle-id x
+  unready "needs a simulator with iOS 27.2 or later. $A has iOS $found." walk --udid $A --bundle-id x
   echo 27.2 > "$FAKE/ios"
 done
 said "On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
@@ -270,7 +270,7 @@ check "a refusal of a version says why"
 for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
   $asked > "$work/out" 2> "$work/err"
   [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
-    $(grep -c -E '^  (0|1|128\+n) ' "$work/out") == 3 ]] && grep -q "^Usage:" "$work/out" &&
+    $(grep -c -E '^  (0|1|2|128\+n) ' "$work/out") == 4 ]] && grep -q "^Usage:" "$work/out" &&
     grep -q -F -- 'doctor --udid "$UDID"' "$work/out" && grep -q "/bin/talkover diff --help$" "$work/out"
   check "${asked##*/}: the usage, three examples, where diff is and the exit codes on stdout, exit 0"
 done
@@ -492,9 +492,9 @@ echo 27.2 > "$FAKE/ios"
 echo 27.0 > "$FAKE/xcode"
 before=$(ls -l "$FAKE" "$runner")
 talkover doctor --udid $D > "$work/out" 2> "$work/err"
-[[ $? == 1 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
+[[ $? == 2 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
-check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
+check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 2"
 echo 27.2 > "$FAKE/xcode"
 touch "$runner/TalkOverRunner/VoiceOverTests.swift"
 "$runner/run.sh" doctor > "$work/out" 2> "$work/err"
