@@ -1,2 +1,5 @@
 build/
 xcuserdata/
+node_modules/
+dist/
+*.tgz
