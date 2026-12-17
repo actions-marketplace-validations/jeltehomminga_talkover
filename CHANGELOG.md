@@ -6,6 +6,8 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
@@ -77,5 +79,6 @@ The first version on its own, taken out of an earlier project without its histor
 - `ios/test-run.sh`: the checks without a simulator.
 - The Apache License 2.0.
 
-[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jeltehomminga/talkover/releases/tag/v0.7.0
