@@ -83,9 +83,11 @@ lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 
 # Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
 # Homebrew, install.sh) may not be writable for this user, and an upgrade replaces it: it builds in the user's
-# cache, one folder per install, named after the install's path.
+# cache, one folder per install, named after the install's path. TALKOVER_BUILD_DIR, as npm's talkover sets
+# it, names the folder itself.
 build=$here/build
 [[ -e ${here:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "$here")
+[[ -z $TALKOVER_BUILD_DIR ]] || build=${TALKOVER_BUILD_DIR:a} # before the cd: relative to the folder of the caller
 
 # In the folder of this script. Only the sources: the first build of a checkout adds folders to
 # TalkOver.xcodeproj, and Xcode keeps user data there.

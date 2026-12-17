@@ -9,6 +9,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
+- `TALKOVER_BUILD_DIR`: when set, `run.sh` builds the runner in that folder, and `doctor` looks for the build there.
 
 ### Changed
 
