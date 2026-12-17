@@ -73,7 +73,7 @@ async function main(args: string[], verbose: boolean): Promise<number> {
   return run.exited;
 }
 
-const argv = process.argv.slice(2);
+const [, , ...argv] = process.argv;
 const verbose = argv.includes('--verbose');
 main(
   argv.filter((arg) => arg !== '--verbose'),

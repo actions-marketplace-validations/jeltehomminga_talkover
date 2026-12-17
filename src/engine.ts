@@ -36,7 +36,8 @@ export function start(args: string[], options: StartOptions): Run {
   let said = '';
   let tail: (() => void) | undefined;
   child.stderr?.on('data', (chunk: Buffer) => {
-    said = (said + chunk.toString()).slice(-65536);
+    said += chunk.toString();
+    if (said.length > 65536) said = said.substring(said.length - 65536);
     if (!piped || options.verbose) process.stderr.write(chunk);
     const log = options.verbose && !tail && /^Output of xcodebuild: (.+)$/m.exec(said)?.[1];
     if (log) tail = follow(log);
