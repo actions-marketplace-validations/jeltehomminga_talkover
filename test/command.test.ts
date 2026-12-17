@@ -99,8 +99,9 @@ test('the packed files: dist, the sources of the runner and run.sh, and nothing 
   const sources = execFileSync('git', ['ls-files', 'bin/talkover', 'lib/diff.zsh', 'ios/run.sh', 'ios/TalkOverRunner',
     'ios/TalkOver.xcodeproj/project.pbxproj', 'ios/TalkOver.xcodeproj/xcshareddata', 'schema', 'LICENSE', 'NOTICE',
     'README.md', 'package.json'], { cwd: repo, encoding: 'utf8' }).trim().split('\n');
-  const dist = [...['cache', 'cli', 'engine', 'environment', 'index'].flatMap((name) => [`${name}.d.ts`, `${name}.js`]),
-    'root.cjs', 'root.d.cts'];
+  const built = (names: string[]) => [...names.flatMap((name) => [`${name}.d.ts`, `${name}.js`]), 'root.cjs', 'root.d.cts'];
+  const dist = [...built(['cache', 'cli', 'engine', 'environment', 'index']),
+    ...[...built(['cache', 'engine', 'environment', 'index']), 'package.json'].map((file) => `cjs/${file}`)];
   const expected = [...sources, ...dist.map((file) => `dist/${file}`)].sort();
   assert.deepEqual(packed[0].files.map((file: { path: string }) => file.path).sort(), expected);
 });
