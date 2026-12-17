@@ -10,6 +10,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 - `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
 - `TALKOVER_BUILD_DIR`: when set, `run.sh` builds the runner in that folder, and `doctor` looks for the build there.
+- `walk --max-steps <n>`: the walk stops after n moves of VoiceOver. `--max-moves` stays, as another name for it; giving both is an error.
 
 ### Changed
 

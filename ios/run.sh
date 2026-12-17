@@ -18,17 +18,18 @@ here=${0:A:h} # the folder of this script; inside a function $0 is the function'
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
+usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder]
        $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
        $0 tree --udid <udid> --bundle-id <id>
        $0 turn --udid <udid> --orientation portrait|landscape
        $0 doctor [--udid <udid>]
-The kinds, all by default: ${(j:, :)kinds}."
+The kinds, all by default: ${(j:, :)kinds}.
+--max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default."
 help="$usage
 
 Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDID (xcrun simctl list devices booted):
   $0 doctor --udid \"\$UDID\"
-  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
+  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-steps 12 --pictures /tmp/settings-walk
   $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
 
 To compare two walks, without a simulator: ${here:h}/bin/talkover diff --help
@@ -193,7 +194,7 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pause --pictures)
+    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures)
     required=(--udid --bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
@@ -227,10 +228,11 @@ case $command in
 esac
 shift
 typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --pause 0 --kinds ${(j:,:)kinds} --pictures '')
+given=()
 while (($#)); do
   (($allowed[(Ie)$1])) || fail "Unknown option: $1"$'\n'"$usage"
   [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
-  option[$1]=$2
+  option[$1]=$2 given+=($1)
   shift 2
 done
 for name in $required; do
@@ -238,9 +240,11 @@ for name in $required; do
 done
 [[ -z $option[--orientation] || $option[--orientation] == (portrait|landscape) ]] ||
   fail "--orientation has to be portrait or landscape, not $option[--orientation]."
-for name in --max-repeats --max-silent --max-moves; do
+(($given[(Ie)--max-steps] && $given[(Ie)--max-moves])) && fail "Give --max-steps or --max-moves, not both: they are the same."
+for name in --max-repeats --max-silent --max-moves ${given[(r)--max-steps]}; do
   [[ $option[$name] =~ '^[1-9][0-9]{0,8}$' ]] || fail "$name has to be a whole number from 1, not $option[$name]."
 done
+option[--max-moves]=${option[--max-steps]:-$option[--max-moves]}
 [[ $option[--pause] =~ '^([0-9](\.[0-9]+)?|10(\.0+)?)$' ]] ||
   fail "--pause has to be a number of seconds from 0 to 10, not $option[--pause]."$'\n'"$usage"
 typeset -U asked=("${(@s:,:)option[--kinds]}") # quotes and @ keep an empty name, so that it is refused

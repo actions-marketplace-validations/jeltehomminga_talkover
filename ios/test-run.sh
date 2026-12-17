@@ -235,6 +235,8 @@ refused "Unknown option: extra" walk --udid $A --bundle-id x extra
 for number in 0 -3 1.5 two; do
   refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
 done
+refused "--max-steps has to be a whole number from 1, not two." walk --udid $A --bundle-id x --max-steps two
+refused "Give --max-steps or --max-moves, not both" walk --udid $A --bundle-id x --max-steps 3 --max-moves 3
 for number in 11 10.5 -1 .5 1e1 two; do
   refused "--pause has to be a number of seconds from 0 to 10, not $number." walk --udid $A --bundle-id x --pause $number
 done
@@ -295,6 +297,8 @@ TEST_RUNNER_TALKOVER_MAX_MOVES=7 walk "$(tr A-F a-f <<< $A)" --max-repeats 5 && 
 check "the runner gets every parameter, none from the caller's environment; a UDID in small letters"
 (cd "$work" && walk $A --pictures shots) && [[ -d $work/shots ]] && parameters | grep -qx "TALKOVER_PICTURES=$(cd "$work" && pwd -P)/shots"
 check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
+walk $A --max-steps 7 && printed && parameters | grep -qx TALKOVER_MAX_MOVES=7
+check "--max-steps: handed over as the most moves"
 for seconds in 0 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"
