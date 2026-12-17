@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Walks Apple's Settings app with VoiceOver: only with TALKOVER_E2E=1, with Settings open on a booted simulator
 // (TALKOVER_UDID, or the one booted simulator). VoiceOver speaks aloud.
-// talkover is an ES module: Jest loads it with --experimental-vm-modules, which npm test passes.
-import { walkAll } from 'talkover';
+const { walkAll } = require('talkover');
 
 const walking = process.env.TALKOVER_E2E === '1' ? test : test.skip;
 
