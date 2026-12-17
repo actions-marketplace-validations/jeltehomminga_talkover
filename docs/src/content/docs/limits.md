@@ -35,6 +35,7 @@ TalkOver is young. This page says plainly what it cannot do, what has not been t
 
 - **`ring` is `null`** when the Caption Panel covers its lower side, when it is not clear which shape is VoiceOver's, when VoiceOver draws no ring, or on a screen that is not 3 pixels per point or is turned.
 - **Apple does not say which element VoiceOver is on.** `hasFocus` in the tree does not follow VoiceOver: it stays `false` for every element. The frame in `ring` is the way to find the element in the tree.
+- **`utterance` is the text that Apple's call returns, not the sound.** Mostly they are the same words, but not always. A button that shows only an icon from an icon font, and has no label, comes back as the font's own character followed by `Button`, such as U+F5F6 for Ionicons' trash icon, while VoiceOver says "Unspeakable English text, Button". So a character from U+E000 to U+F8FF in `utterance` is an element without a name, and the words a listener hears are not in the line. Heard on one icon so far.
 - **The tree has no headings.** A text with the header trait is a `staticText`. The tree has no other traits either, no custom actions, and no difference between a group and a plain element: both are `other`. XCUITest does not give them.
 - **TalkOver reports and does not judge.** It never says whether a screen is accessible. What the words mean for the people who use your app is up to you, or to the tool that reads the lines.
 
