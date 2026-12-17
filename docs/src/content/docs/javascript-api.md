@@ -34,7 +34,7 @@ for await (const stop of walk({ bundleId: 'com.apple.Preferences', signal: contr
 }
 ```
 
-An abort, a `break` out of the loop, or an error thrown inside it stops the walk as Ctrl+C does: `run.sh` gets SIGINT, the runner turns VoiceOver off, and only then does the loop end. After an abort, the loop throws an `AbortError`. Ctrl+C in a terminal stops the walk the same way. When the Node process is killed outright, `run.sh` sees its caller go and stops by itself.
+An abort, a `break` out of the loop, or an error thrown inside it stops the walk as Ctrl+C does: `run.sh` gets SIGINT, the runner turns VoiceOver off, and only then does the loop end. After an abort, the loop yields no more stops, and throws the signal's reason: an `AbortError` for `abort()` without a reason, a `TimeoutError` for `AbortSignal.timeout()`. An abort while the runner is still being built ends the walk when that build is done. Ctrl+C in a terminal stops the walk the same way. When the Node process is killed outright, `run.sh` sees its caller go and stops by itself.
 
 ## Options
 

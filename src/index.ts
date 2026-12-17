@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The JavaScript API: walk() yields what VoiceOver says at each stop, walkAll() collects it.
 import { createInterface } from 'node:readline';
-import { buildDir } from './cache.js';
+import { buildEnv } from './cache.js';
 import { start } from './engine.js';
 import { checkEnvironment, TalkOverError } from './environment.js';
 
@@ -76,7 +76,7 @@ export async function* walk(options: WalkOptions): AsyncGenerator<Utterance, voi
   if (!options?.bundleId) throw new TypeError('walk() needs a bundleId.');
   options.signal?.throwIfAborted();
   const run = start(['walk', ...flags(options)], {
-    env: { TALKOVER_BUILD_DIR: buildDir(checkEnvironment()) },
+    env: buildEnv(checkEnvironment()),
     stdout: 'pipe',
     verbose: options.verbose,
   });
@@ -86,7 +86,8 @@ export async function* walk(options: WalkOptions): AsyncGenerator<Utterance, voi
   try {
     for await (const text of createInterface({ input: run.child.stdout!, crlfDelay: Infinity })) {
       const { type, schemaVersion, ...line } = JSON.parse(text);
-      if (type === 'step') yield { ...line, timestamp: new Date().toISOString() };
+      // After an abort, the lines up to the end are read but no longer yielded.
+      if (type === 'step' && !options.signal?.aborted) yield { ...line, timestamp: new Date().toISOString() };
       if (type === 'end') end = line;
     }
     const code = await run.exited;

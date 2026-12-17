@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The talkover command of npm: --help, --version and cache clear here; every other command goes to bin/talkover,
 // with stdin, stdout and stderr passed through, after the guard for the commands that start the runner.
-import { buildDir, cacheRoot, clearCache } from './cache.js';
+import { buildEnv, cacheRoot, clearCache } from './cache.js';
 import { start } from './engine.js';
 import { checkEnvironment, docs, oldest, TalkOverError, version, xcode } from './environment.js';
 
@@ -28,7 +28,8 @@ Example, with Settings open on a booted iPhone simulator:
 Exit codes:
   0      the command ran to its end, also at a limit; doctor: every check passed
   1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped
-  2      not ready: no macOS, Xcode or iOS older than ${oldest()}, the simulator not booted or not found; doctor: a check failed
+  2      not ready: no macOS, Xcode or iOS older than ${oldest()}, the simulator not booted or not found, none or
+         several booted without --udid; doctor: a check failed
   128+n  signal n came before the runner started; 130 for Ctrl-C
 talkover diff has its own: 0 the same, 1 different, 2 a file it cannot read or a wrong option.
 
@@ -36,7 +37,7 @@ The lines, the commands and every option: https://jeltehomminga.github.io/talkov
 `;
 
 async function main(args: string[], verbose: boolean): Promise<number> {
-  const env: Record<string, string> = {};
+  let env: Record<string, string> = {};
   switch (args[0]) {
     case undefined:
     case 'help':
@@ -57,12 +58,12 @@ async function main(args: string[], verbose: boolean): Promise<number> {
     case 'audit':
     case 'tree':
     case 'turn':
-      env.TALKOVER_BUILD_DIR = buildDir(checkEnvironment());
+      env = buildEnv(checkEnvironment());
       break;
     case 'doctor': {
       // No guard: doctor says itself what is missing. Without Xcode run.sh looks in its own folder.
       const build = xcode()?.build;
-      if (build) env.TALKOVER_BUILD_DIR = buildDir(build);
+      if (build) env = buildEnv(build);
       break;
     }
   }

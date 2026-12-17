@@ -9,8 +9,8 @@ print $$ > $FAKE/pid
 step() { print -r -- "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$1,\"utterance\":\"Stop $1\",\"possiblyTruncated\":false,\"moved\":true,\"ring\":{\"x\":16,\"y\":119.67,\"width\":133,\"height\":40.67},\"seconds\":0.5}"; }
 print -r -- '{"type":"start","schemaVersion":1,"runner":"0.7.0","xcode":"27.2","ios":"27.2","bundleId":"x"}'
 case $FAKE_RUN in
-  long) # until SIGINT, which it answers as run.sh does: an end line, a moment to turn VoiceOver off, exit 1
-    trap 'print INT > $FAKE/signal; print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"error\",\"message\":\"The walk was stopped.\",\"steps\":1}"; sleep 0.3; print > $FAKE/ended; exit 1' INT
+  long) # until SIGINT, which it answers as run.sh does: a last step, an end line, a moment to turn VoiceOver off, exit 1
+    trap 'print INT > $FAKE/signal; step 99; print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"error\",\"message\":\"The walk was stopped.\",\"steps\":1}"; sleep 0.3; print > $FAKE/ended; exit 1' INT
     for i in {1..300}; do step $i; sleep 0.1; done ;;
   signal) kill -TERM $$ ;;
   error)

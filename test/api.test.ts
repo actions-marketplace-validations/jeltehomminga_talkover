@@ -70,5 +70,5 @@ test('abort: the same, and the loop throws an AbortError', async () => {
   assert.equal(kept('signal'), 'INT');
   assert.equal(kept('ended'), '');
   assert.ok(gone(Number(kept('pid'))));
-  assert.ok(stops.length >= 2);
+  assert.deepEqual(stops, [1, 2]);
 });

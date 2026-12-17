@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { cleanup, env, home, kept, pkg, repo, reset, setOldest } from './fakes.ts';
@@ -23,6 +23,16 @@ test('walk: the arguments without --verbose, the build folder, stdout byte for b
   assert.equal(kept('build-dir'), join(home, 'Library', 'Caches', 'talkover', '27C5040e', '0.7.0'));
   assert.equal(run.stdout.split('\n').length, 6);
   assert.match(run.stdout, /^\{"type":"start","schemaVersion":1,"runner":"0.7.0",/);
+});
+
+test('a clone sets no TALKOVER_BUILD_DIR: run.sh builds in its ios/build', () => {
+  writeFileSync(join(pkg, '.git'), 'gitdir: elsewhere\n');
+  try {
+    assert.equal(talkover(['walk', '--bundle-id', 'x']).status, 0);
+    assert.equal(kept('build-dir'), 'unset');
+  } finally {
+    rmSync(join(pkg, '.git'));
+  }
 });
 
 test("run.sh's exit code, and 128+n for a signal", () => {
