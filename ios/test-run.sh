@@ -242,6 +242,8 @@ for number in 11 10.5 -1 .5 1e1 two; do
 done
 refused "Usage:" walk --udid $A --bundle-id x --pause 11
 refused "Unknown option: --pause" audit --udid $A --bundle-id x --pause 2
+refused "Unknown option: --out" turn --udid $A --orientation portrait --out x
+refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A --bundle-id x --out /nonexistent/x
 refused "Usage:" turn --udid $A
 refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
@@ -299,6 +301,10 @@ check "the runner gets every parameter, none from the caller's environment; a UD
 check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
 walk $A --max-steps 7 && printed && parameters | grep -qx TALKOVER_MAX_MOVES=7
 check "--max-steps: handed over as the most moves"
+echo old > "$work/lines.jsonl"
+(cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
+  (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
+check "--out, relative to the caller: the lines of a walk and an audit go into that file, overwritten, and not to stdout"
 for seconds in 0 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"

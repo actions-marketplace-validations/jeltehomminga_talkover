@@ -18,13 +18,14 @@ here=${0:A:h} # the folder of this script; inside a function $0 is the function'
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder]
-       $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
-       $0 tree --udid <udid> --bundle-id <id>
+usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
+       $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
+       $0 tree --udid <udid> --bundle-id <id> [--out file]
        $0 turn --udid <udid> --orientation portrait|landscape
        $0 doctor [--udid <udid>]
 The kinds, all by default: ${(j:, :)kinds}.
---max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default."
+--max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
+--out writes the JSON lines into that file, made or overwritten, instead of stdout."
 help="$usage
 
 Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDID (xcrun simctl list devices booted):
@@ -194,19 +195,19 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures)
+    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures --out)
     required=(--udid --bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
     method=testAudit
-    allowed=(--udid --bundle-id --kinds)
+    allowed=(--udid --bundle-id --kinds --out)
     required=(--udid --bundle-id)
     stopping="The audit ends when the kind that is running is done."
     ;;
   tree)
     method=testTree
-    allowed=(--udid --bundle-id)
+    allowed=(--udid --bundle-id --out)
     required=(--udid --bundle-id)
     stopping="The tree dump ends when its snapshot is done."
     ;;
@@ -255,6 +256,7 @@ udid=${(U)option[--udid]}
 [[ $command == doctor ]] && doctor
 check_udid || fail "$problem"
 pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
+out=${option[--out]:+${option[--out]:a}}
 
 # One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
 # until this script and xcodebuild are both gone, also after a kill -9 of this script. Before the checks,
@@ -269,6 +271,7 @@ check_xcode || fail "$problem"$'\n'"$why"
 check_simulator || fail "$problem"$'\n'"$why"
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
+[[ -z $out ]] || exec 1> "$out" || fail "The file for the lines cannot be made: $out"
 
 run=$(mktemp -d) || exit 1
 log=$run/xcodebuild.log
