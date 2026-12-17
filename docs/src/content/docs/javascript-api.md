@@ -96,7 +96,7 @@ Each of the two builds has its own `TalkOverError` class, and `instanceof` only 
 
 ## In Jest
 
-Jest loads `talkover` with `require()`, with no flag and no change to its setup, also the Jest setup of an Expo app with `jest-expo`. In such an app a test file may write `import`, because the app's Babel setup turns it into `require()`. Jest without Babel needs `require()` itself, as in `examples/jest/`:
+Jest's usual setup loads `talkover` with `require()`, with no flag and no change to that setup, also in an Expo app with `jest-expo`. In such an app a test file may write `import`, because the app's Babel setup turns it into `require()`. Jest without a Babel config needs `require()` itself, as in `examples/jest/`:
 
 ```js
 const { walkAll } = require('talkover');
@@ -107,7 +107,7 @@ test('VoiceOver starts at the heading of Settings', async () => {
 }, 120_000);
 ```
 
-A walk takes up to a minute, and the first one also builds the runner, so give the test a long time limit. The whole example is in TalkOver's repo, in `examples/jest/`. The [React Native recipe](/talkover/recipes/react-native/) shows it next to an app.
+A walk takes up to a minute, and the first one also builds the runner, so give the test a long time limit. The whole example is in TalkOver's repo, in `examples/jest/`. The [React Native recipe](/talkover/recipes/react-native/) shows a walk in an app's own Jest setup.
 
 ## The build
 
