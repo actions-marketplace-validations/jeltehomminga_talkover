@@ -25,7 +25,8 @@ Small changes, each with its checks in `ios/test-run.sh`:
 package.json          name talkover, version = Run.swift's, Apache-2.0, "type": "module",
                       "os": ["darwin"], "engines": {"node": ">=20"}, "bin": {"talkover": "dist/cli.js"},
                       "exports": import gives dist/index.js, require gives dist/cjs/index.js, each with its
-                      types; "files" as below, no postinstall
+                      types, and ./package.json; "main" and "types" for the CommonJS build, for tools
+                      that ignore "exports"; "files" as below, no postinstall
 tsconfig.json         plain tsc, module nodenext, declarations on; no bundler
 tsconfig.cjs.json     the CommonJS build of src/index.ts and what it imports, in dist/cjs, with a
                       package.json there that says "type": "commonjs"; the command stays an ES module
