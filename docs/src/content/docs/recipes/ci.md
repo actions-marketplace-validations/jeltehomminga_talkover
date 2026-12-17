@@ -103,7 +103,7 @@ Each line stops the job when it exits with another code than 0, in a shell that 
 |---|---|---|
 | `0` | The walk ran to its end, also at its limit | VoiceOver said the same at every stop. The job goes on |
 | `1` | The walk could not run or broke off. stderr says why | A stop was added, removed or changed. The lines say which |
-| `2` | Not used | A file cannot be read or holds no walk, for instance a walk that broke off before its first stop |
+| `2` | This Mac or the simulator is not ready, for instance Xcode older than 27.2 or a simulator that is not booted. stderr says what to fix | A file cannot be read or holds no walk, for instance a walk that broke off before its first stop |
 
 Keep `walk.jsonl` after the job, in the way your CI keeps files, so that a person can read it. When the new walk is right, copy it over `walks/basket.jsonl` in a commit, and the next job compares with it.
 

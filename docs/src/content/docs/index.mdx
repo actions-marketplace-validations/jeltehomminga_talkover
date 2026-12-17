@@ -87,6 +87,15 @@ It stopped after 12 moves forward, as asked, and printed 15 lines. The first, th
 You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later.
 
 <Tabs>
+  <TabItem label="npm">
+
+    ```sh
+    npx talkover walk --bundle-id com.apple.Preferences --max-steps 12
+    ```
+
+    Nothing to install first: npx fetches the package `talkover`. It needs Node 20 or later. In a project, `npm install --save-dev talkover` also gives tests the [JavaScript API](/talkover/javascript-api/).
+
+  </TabItem>
   <TabItem label="Homebrew">
 
     ```sh

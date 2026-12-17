@@ -203,7 +203,7 @@ The checks, in this order:
 | `checks` | number | The number of `check` lines |
 | `failed` | array | The names of the checks that failed, `[]` when none did |
 
-Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed with its fix, and a line with the count.
+Exit 0 when every check passed, 2 otherwise. On stderr, every check that failed with its fix, and a line with the count.
 
 ## A diff
 
@@ -259,7 +259,8 @@ Exit 0 when the walks are the same, 1 when they differ, and 2 when a file cannot
 | Code | When |
 |---|---|
 | `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
-| `1` | It could not start: a wrong option, an Xcode older than 27.2, a simulator that is not booted or has an iOS older than 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
+| `1` | It could not start: a wrong option, a lock that stayed taken for 5 seconds, a folder for `--pictures` or a file for `--out` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off |
+| `2` | Not ready: no macOS, an Xcode older than 27.2, a simulator that is not booted, not found or has an iOS older than 27.2, or, without `--udid`, none or several booted simulators with iOS 27.2 or later. npm's `talkover` also gives 2 when no iOS runtime of 27.2 or later is installed. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 `diff` has its own: 0 the same, 1 different, 2 a file that cannot be read or holds no walk, or a wrong option. See [A diff](#a-diff).
