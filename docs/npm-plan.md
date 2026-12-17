@@ -41,7 +41,7 @@ Runtime dependencies: none. Dev dependencies: `typescript` and `@types/node`. Te
 
 ### The build cache
 
-The Node side sets `TALKOVER_BUILD_DIR` to `~/Library/Caches/talkover/<Xcode build version>/<package version>/`, the build version from the second line of `xcodebuild -version` (such as `27C5040e`). A new Xcode or a new TalkOver gets a folder of its own, so it builds once, on the first walk, in 5 to 10 seconds. npm gives every packed file the same old date (1985), so `run.sh` never sees the sources as newer than its build; check that on a packed and installed tarball. Homebrew and `install.sh` keep their folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`.
+The Node side sets `TALKOVER_BUILD_DIR` to `~/Library/Caches/talkover/<Xcode build version>/<package version>/`, the build version from the second line of `xcodebuild -version` (such as `27C5040e`). A new Xcode or a new TalkOver gets a folder of its own, so it builds once, on the first walk, in 5 to 10 seconds. npm packs every file with the date 1985, but `npm install` and `npx` give the files the time of the install (checked with npm 10.9 and 11.19 on a packed tarball). So the first walk after an install builds, and later walks do not: the build's stamp is newer than the sources. A new install of the same version builds once more, in the same folder. Homebrew and `install.sh` keep their folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`.
 
 `talkover cache clear` removes `~/Library/Caches/talkover/` and names the folder it removed.
 
