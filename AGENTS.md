@@ -6,9 +6,10 @@ TalkOver drives real VoiceOver in the iOS Simulator and prints what it says, as 
 
 - `ios/test-run.sh`: the checks, without a simulator, in under a minute. Run it before every commit. It exits 0 when every check says `ok`; a `FAIL` line shows the stderr of what failed.
 - `tests/action-test.sh`: the checks of the GitHub Action's script, with a fake talkover, in a second. Run it next to `ios/test-run.sh` before every commit.
+- `npm ci`, `npm run build` and `npm test`, with the Node version of `.node-version`: the npm package and its tests, with a fake `run.sh`, in a few seconds. Run them when `src/`, `test/`, `bin/talkover` or the options of `run.sh` change.
 - `bin/talkover doctor`: whether this Mac can run a real walk. It changes nothing.
 - The site, in `docs/`, with the Node version of `docs/.node-version`: `npm ci`, `npm run build`, `npm run check:a11y`, `npm run check:schema`.
-- A real walk needs a booted simulator with iOS 27.2 or later, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name.
+- A real walk needs a booted simulator with iOS 27.2 or later, and VoiceOver speaks aloud on the Mac. Ask the user before you run one, and use only a simulator they name. `npm run test:e2e` and `examples/jest/` are real walks of Settings, only with `TALKOVER_E2E=1` and `TALKOVER_UDID`.
 
 ## Layout
 
@@ -24,13 +25,20 @@ tests/diff/                the lines test-run.sh expects of diff, also checked b
 tests/action-test.sh       the checks of lib/action.sh, with a fake talkover
 ios/TalkOver.xcodeproj     the UI-test bundle dev.talkover.runner
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
+package.json               the npm package talkover; its version is Run.swift's, and "files" says what is packed
+src/                       the npm package (TypeScript): cli.ts the command, index.ts walk() and walkAll(),
+                           engine.ts starts bin/talkover, environment.ts the guard, cache.ts the build folder,
+                           root.cts the package folder (CommonJS, so that both builds can load it)
+tsconfig.cjs.json          the CommonJS build of the library in dist/cjs, next to the ES module one in dist/
+test/                      node:test checks of the npm package, with fake-talkover in place of run.sh
+examples/jest/             a Jest test that walks Settings through the npm package; not packed
 schema/walk.schema.json    the JSON Schema of a walk's lines
 schema/diff.schema.json    the JSON Schema of the lines of talkover diff
 docs/src/content/docs/     the pages of the site (Astro Starlight)
 examples/settings/         a recorded walk of Apple's Settings app, as text and as sound
 skills/talkover/SKILL.md   the Agent Skill for people who use TalkOver
 .claude-plugin/            the Claude Code plugin and marketplace that carry the skill
-.github/workflows/         CI, the site, and release.yml: a GitHub Release from a pushed tag v*.*.*
+.github/workflows/         CI, the site, and release.yml: a GitHub Release and the npm package from a pushed tag v*.*.*
 packaging/homebrew/        the source of the formula in the tap jeltehomminga/homebrew-tap
 install.sh                 installs a release into ~/.local, for a Mac without Homebrew
 RELEASING.md               the steps of a release, in order
@@ -38,11 +46,12 @@ RELEASING.md               the steps of a release, in order
 
 ## Rules
 
+- `run.sh` stays the one engine. The npm package only checks the Mac, sets `TALKOVER_BUILD_DIR` and starts `bin/talkover`; a new option goes into `run.sh`. The package has no runtime dependency and no install script.
 - `run.sh` is zsh on purpose: bash cannot trap a signal that was ignored at its start. Use only what macOS ships (zsh, bash 3.2, jq, lockf, perl). Add no dependencies.
 - stdout carries only JSON lines, except the text of `--help`; every message goes to stderr.
 - Every line starts with `type`, then `schemaVersion`, then its fields in the order of `json-output.md`. Raise `schemaVersion` when a field is renamed or removed, or changes its type or meaning; a new field does not raise it.
 - A change to the lines also changes `docs/src/content/docs/json-output.md`, and `schema/walk.schema.json` for a walk's lines or `schema/diff.schema.json` for those of `diff`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
-- Xcode 27.2 or later and iOS 27.2 or later, compared as numbers (27.10 is later than 27.9); a later major version passes too. The oldest is one variable at the top of `ios/run.sh`. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. The recorded walks in `examples/` and `docs/src/data/` ran on 27.2: keep them as they were recorded.
+- Xcode 27.2 or later and iOS 27.2 or later, compared as numbers (27.10 is later than 27.9); a later major version passes too. The oldest is one variable at the top of `ios/run.sh`; the npm package reads it from there. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. The recorded walks in `examples/` and `docs/src/data/` ran on 27.2: keep them as they were recorded.
 - Android TalkBack is on the roadmap, for later, with the same JSON lines. Where a name or a field can be neutral, keep it free of iOS.
 - Every source file starts with the two SPDX lines of its neighbours.
 - Sign off every commit: `git commit -s` (see `CONTRIBUTING.md`).

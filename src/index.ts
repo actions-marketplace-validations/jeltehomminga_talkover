@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+// The JavaScript API: walk() yields what VoiceOver says at each stop, walkAll() collects it.
+import { createInterface } from 'node:readline';
+import { buildEnv } from './cache.js';
+import { start } from './engine.js';
+import { checkEnvironment, TalkOverError } from './environment.js';
+
+export { TalkOverError };
+
+export interface WalkOptions {
+  /** The app on the screen, such as com.apple.Preferences. */
+  bundleId: string;
+  /** The simulator; without it, the one booted simulator with iOS 27.2 or later. */
+  udid?: string;
+  /** The walk stops after this many moves of VoiceOver; 200 by default. */
+  maxSteps?: number;
+  maxRepeats?: number;
+  maxSilent?: number;
+  /** Seconds to wait after each stop, from 0 to 10, so that VoiceOver can finish speaking. */
+  pause?: number;
+  /** A folder for a screenshot of each stop, relative to the current folder. */
+  pictures?: string;
+  signal?: AbortSignal;
+  /** Also run.sh's messages and xcodebuild's output on stderr. */
+  verbose?: boolean;
+}
+
+/** The frame of VoiceOver's ring around the element, in points. */
+export interface Ring {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One `step` line of the walk, as https://jeltehomminga.github.io/talkover/json-output/ describes it. */
+export interface Utterance {
+  index: number;
+  /** What VoiceOver said, or null when it said nothing. */
+  utterance: string | null;
+  /** Only with a text: true when it is exactly 64 UTF-16 units long, where VoiceOver sometimes cuts it off. */
+  possiblyTruncated?: boolean;
+  /** Only without a text: "noSpeech". */
+  error?: string;
+  /** Only above 0: the same text again after a move that the screen could not show. */
+  repeat?: number;
+  moved: boolean | null;
+  ring: Ring | null;
+  seconds: number;
+  /** Only with `pictures`: the file of the screenshot in that folder. */
+  picture?: string;
+  /** When the line arrived, as an ISO time. */
+  timestamp: string;
+}
+
+const flags = (options: WalkOptions) =>
+  (
+    [
+      ['--udid', options.udid],
+      ['--bundle-id', options.bundleId],
+      ['--max-steps', options.maxSteps],
+      ['--max-repeats', options.maxRepeats],
+      ['--max-silent', options.maxSilent],
+      ['--pause', options.pause],
+      ['--pictures', options.pictures],
+    ] as const
+  ).flatMap(([flag, value]) => (value === undefined ? [] : [flag, String(value)]));
+
+/**
+ * Walks the screen with VoiceOver and yields one Utterance per stop. Throws a TalkOverError when the walk cannot
+ * run or ends with an error. An abort, a `break` or a throw in the loop stops the walk as Ctrl+C does, and waits
+ * until VoiceOver is off again.
+ */
+export async function* walk(options: WalkOptions): AsyncGenerator<Utterance, void, undefined> {
+  if (!options?.bundleId) throw new TypeError('walk() needs a bundleId.');
+  options.signal?.throwIfAborted();
+  const run = start(['walk', ...flags(options)], {
+    env: buildEnv(checkEnvironment()),
+    stdout: 'pipe',
+    verbose: options.verbose,
+  });
+  const abort = () => void run.stop();
+  options.signal?.addEventListener('abort', abort, { once: true });
+  let end: { reason?: string; message?: string } | undefined;
+  try {
+    for await (const text of createInterface({ input: run.child.stdout!, crlfDelay: Infinity })) {
+      const { type, schemaVersion, ...line } = JSON.parse(text);
+      // After an abort, the lines up to the end are read but no longer yielded.
+      if (type === 'step' && !options.signal?.aborted) yield { ...line, timestamp: new Date().toISOString() };
+      if (type === 'end') end = line;
+    }
+    const code = await run.exited;
+    options.signal?.throwIfAborted();
+    if (code !== 0 || !end || end.reason === 'error') {
+      const said = run.stderr().replace(/^Output of xcodebuild: .*\n/m, '').trim();
+      throw new TalkOverError(said || end?.message || `The walk ended with exit code ${code}.`, code || 1);
+    }
+  } finally {
+    options.signal?.removeEventListener('abort', abort);
+    await run.stop();
+  }
+}
+
+/** Walks the screen and returns every stop. */
+export async function walkAll(options: WalkOptions): Promise<Utterance[]> {
+  const stops: Utterance[] = [];
+  for await (const stop of walk(options)) stops.push(stop);
+  return stops;
+}

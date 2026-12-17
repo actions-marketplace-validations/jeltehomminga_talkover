@@ -18,24 +18,29 @@ here=${0:A:h} # the folder of this script; inside a function $0 is the function'
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-moves n] [--pause seconds] [--pictures folder]
-       $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion]
-       $0 tree --udid <udid> --bundle-id <id>
-       $0 turn --udid <udid> --orientation portrait|landscape
+usage="Usage: $0 walk [--udid <udid>] --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
+       $0 audit [--udid <udid>] --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
+       $0 tree [--udid <udid>] --bundle-id <id> [--out file]
+       $0 turn [--udid <udid>] --orientation portrait|landscape
        $0 doctor [--udid <udid>]
-The kinds, all by default: ${(j:, :)kinds}."
+Without --udid, a command uses the one booted simulator with iOS $oldest or later.
+The kinds, all by default: ${(j:, :)kinds}.
+--max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
+--out writes the JSON lines into that file, made or overwritten, instead of stdout."
 help="$usage
 
 Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDID (xcrun simctl list devices booted):
   $0 doctor --udid \"\$UDID\"
-  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-moves 12 --pictures /tmp/settings-walk
+  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-steps 12 --pictures /tmp/settings-walk
   $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
 
 To compare two walks, without a simulator: ${here:h}/bin/talkover diff --help
 The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
 Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
-  1      it could not run, ended with an error or was stopped; doctor: a check failed. stderr says why
+  1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped. stderr says why
+  2      not ready: Xcode older than $oldest, the simulator not booted, not found or older than iOS $oldest, none or
+         several booted without --udid; doctor: a check failed. stderr says why
   128+n  signal n came during the checks or the build, before the runner started; 130 for Ctrl-C"
 usage+=$'\n'"$0 --help gives examples and the exit codes."
 
@@ -45,6 +50,11 @@ say() (print -r -- "$1" >&2)
 fail() {
   say "$1"
   exit 1
+}
+
+not_ready() { # this Mac or the simulator is not ready for a run
+  say "$1"
+  exit 2
 }
 
 # The checks that a run and doctor share. Each one leaves what is wrong in $problem.
@@ -79,13 +89,25 @@ check_simulator() {
   recent $found
 }
 
+# The booted simulators with iOS $oldest or later: their UDIDs in $booted, the same with their iOS in $named.
+find_booted() {
+  local line header
+  booted=() named=()
+  for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
+    [[ $line == '-- '* ]] && header=${${line#-- iOS }% --}
+    recent $header && [[ $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1]) named+=("$match[1] (iOS $header)")
+  done
+}
+
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 
 # Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
 # Homebrew, install.sh) may not be writable for this user, and an upgrade replaces it: it builds in the user's
-# cache, one folder per install, named after the install's path.
+# cache, one folder per install, named after the install's path. TALKOVER_BUILD_DIR, as npm's talkover sets
+# it, names the folder itself.
 build=$here/build
 [[ -e ${here:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "$here")
+[[ -z $TALKOVER_BUILD_DIR ]] || build=${TALKOVER_BUILD_DIR:a} # before the cd: relative to the folder of the caller
 
 # In the folder of this script. Only the sources: the first build of a checkout adds folders to
 # TalkOver.xcodeproj, and Xcode keeps user data there.
@@ -103,7 +125,7 @@ voiceover_on() {
 doctor() {
   local -a failed booted named
   local -aU runtimes # a Mac can have two runtimes of the same iOS version
-  local checks=0 name line header verdict
+  local checks=0 name line verdict
   json() { # a JSON string
     local text=${1//\\/\\\\}
     text=${text//\"/\\\"}
@@ -144,10 +166,7 @@ doctor() {
       "Boot a simulator with iOS $oldest or later (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them. $why"
     (($failed[(Ie)simulator])) && udid=
   else
-    for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
-      [[ $line == '-- '* ]] && header=${${line#-- iOS }% --}
-      recent $header && [[ $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1]) named+=("$match[1] (iOS $header)")
-    done
+    find_booted
     udid=${booted[1]}
     (($#booted == 1)) || udid=
     found="Booted with iOS $oldest or later: ${(j:, :)named}."
@@ -182,7 +201,7 @@ doctor() {
   (($#failed)) && verdict=false
   for name in $failed; do line+="${line:+,}\"$name\""; done
   print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
-  (($#failed)) && fail "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
+  (($#failed)) && not_ready "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
   say "All $checks checks passed."
   exit 0
 }
@@ -191,26 +210,26 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --pause --pictures)
-    required=(--udid --bundle-id)
+    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures --out)
+    required=(--bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
     method=testAudit
-    allowed=(--udid --bundle-id --kinds)
-    required=(--udid --bundle-id)
+    allowed=(--udid --bundle-id --kinds --out)
+    required=(--bundle-id)
     stopping="The audit ends when the kind that is running is done."
     ;;
   tree)
     method=testTree
-    allowed=(--udid --bundle-id)
-    required=(--udid --bundle-id)
+    allowed=(--udid --bundle-id --out)
+    required=(--bundle-id)
     stopping="The tree dump ends when its snapshot is done."
     ;;
   turn)
     method=testTurn
     allowed=(--udid --orientation)
-    required=(--udid --orientation)
+    required=(--orientation)
     stopping="The turn ends in a moment."
     ;;
   doctor)
@@ -225,10 +244,11 @@ case $command in
 esac
 shift
 typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --pause 0 --kinds ${(j:,:)kinds} --pictures '')
+given=()
 while (($#)); do
   (($allowed[(Ie)$1])) || fail "Unknown option: $1"$'\n'"$usage"
   [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
-  option[$1]=$2
+  option[$1]=$2 given+=($1)
   shift 2
 done
 for name in $required; do
@@ -236,9 +256,11 @@ for name in $required; do
 done
 [[ -z $option[--orientation] || $option[--orientation] == (portrait|landscape) ]] ||
   fail "--orientation has to be portrait or landscape, not $option[--orientation]."
-for name in --max-repeats --max-silent --max-moves; do
+(($given[(Ie)--max-steps] && $given[(Ie)--max-moves])) && fail "Give --max-steps or --max-moves, not both: they are the same."
+for name in --max-repeats --max-silent --max-moves ${given[(r)--max-steps]}; do
   [[ $option[$name] =~ '^[1-9][0-9]{0,8}$' ]] || fail "$name has to be a whole number from 1, not $option[$name]."
 done
+option[--max-moves]=${option[--max-steps]:-$option[--max-moves]}
 [[ $option[--pause] =~ '^([0-9](\.[0-9]+)?|10(\.0+)?)$' ]] ||
   fail "--pause has to be a number of seconds from 0 to 10, not $option[--pause]."$'\n'"$usage"
 typeset -U asked=("${(@s:,:)option[--kinds]}") # quotes and @ keep an empty name, so that it is refused
@@ -247,8 +269,16 @@ for name in "$asked[@]"; do
 done
 udid=${(U)option[--udid]}
 [[ $command == doctor ]] && doctor
+if [[ -z $udid ]]; then
+  find_booted
+  (($#booted)) || not_ready "No simulator with iOS $oldest or later is booted. Boot one (xcrun simctl boot <udid>), or give --udid."
+  (($#booted == 1)) || not_ready "Give --udid: $#booted simulators with iOS $oldest or later are booted: ${(j:, :)named}."
+  udid=$booted[1]
+  say "No --udid: using $named[1], the one booted simulator with iOS $oldest or later."
+fi
 check_udid || fail "$problem"
 pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
+out=${option[--out]:+${option[--out]:a}}
 
 # One run per simulator, also from another checkout. xcodebuild inherits descriptor 9, so the lock holds
 # until this script and xcodebuild are both gone, also after a kill -9 of this script. Before the checks,
@@ -259,10 +289,11 @@ lockf -s -t 5 9 || fail "A run is already up on this simulator, or is still turn
 
 cd "$here" || exit 1
 
-check_xcode || fail "$problem"$'\n'"$why"
-check_simulator || fail "$problem"$'\n'"$why"
+check_xcode || not_ready "$problem"$'\n'"$why"
+check_simulator || not_ready "$problem"$'\n'"$why"
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
+[[ -z $out ]] || exec 1> "$out" || fail "The file for the lines cannot be made: $out"
 
 run=$(mktemp -d) || exit 1
 log=$run/xcodebuild.log

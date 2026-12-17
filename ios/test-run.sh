@@ -65,8 +65,10 @@ case "$2 $3" in
   "getenv "*) cat "$FAKE/ios" ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
   "list runtimes") echo "iOS $(cat "$FAKE/ios") (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
-  "list devices") printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " \
-    "-- iOS $(cat "$FAKE/ios") --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
+  "list devices")
+    printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " "-- iOS $(cat "$FAKE/ios") --"
+    [[ $FAKE_MODE == none-booted ]] || echo "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) "
+    [[ $FAKE_MODE != two-booted ]] || echo "    iPhone (BBBBBBBB-0000-0000-0000-00000000000B) (Booted) " ;;
 esac
 END
 
@@ -219,11 +221,15 @@ refused() { # the words to expect, then the arguments
   [[ $? == 1 && ! -s $work/out ]] && said "$1"
   check "refused: run.sh ${*:2}"
 }
+unready() { # the same, with exit 2: this Mac or the simulator is not ready
+  "$runner/run.sh" "${@:2}" > "$work/out" 2> "$work/err"
+  [[ $? == 2 && ! -s $work/out ]] && said "$1"
+  check "not ready, exit 2: ${FAKE_MODE:+$FAKE_MODE, }run.sh ${*:2}"
+}
 refused "Usage:"
 refused "Usage:" run
 refused "Usage:" walk
 refused "Usage:" walk --udid $A
-refused "Usage:" walk --bundle-id x
 refused "--bundle-id needs a value" walk --udid $A --bundle-id
 refused "--udid needs a value" walk --udid --bundle-id x
 refused "Unknown option: --speed" walk --udid $A --bundle-id x --speed 2
@@ -235,22 +241,28 @@ refused "Unknown option: extra" walk --udid $A --bundle-id x extra
 for number in 0 -3 1.5 two; do
   refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
 done
+refused "--max-steps has to be a whole number from 1, not two." walk --udid $A --bundle-id x --max-steps two
+refused "Give --max-steps or --max-moves, not both" walk --udid $A --bundle-id x --max-steps 3 --max-moves 3
 for number in 11 10.5 -1 .5 1e1 two; do
   refused "--pause has to be a number of seconds from 0 to 10, not $number." walk --udid $A --bundle-id x --pause $number
 done
 refused "Usage:" walk --udid $A --bundle-id x --pause 11
 refused "Unknown option: --pause" audit --udid $A --bundle-id x --pause 2
+refused "Unknown option: --out" turn --udid $A --orientation portrait --out x
+refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A --bundle-id x --out /nonexistent/x
 refused "Usage:" turn --udid $A
 refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
-refused "not booted or does not exist" walk --udid $D --bundle-id x
-refused "$C has iOS 27.0" walk --udid $C --bundle-id x
+FAKE_MODE=none-booted unready "No simulator with iOS 27.2 or later is booted." walk --bundle-id x
+FAKE_MODE=two-booted unready "Give --udid: 2 simulators with iOS 27.2 or later are booted: $A (iOS 27.2), $B (iOS 27.2)." walk --bundle-id x
+unready "not booted or does not exist" walk --udid $D --bundle-id x
+unready "$C has iOS 27.0" walk --udid $C --bundle-id x
 for found in 27.1 26.5; do
   echo $found > "$FAKE/xcode"
-  refused "needs Xcode 27.2 or later. xcodebuild -version says: Xcode $found" walk --udid $A --bundle-id x
+  unready "needs Xcode 27.2 or later. xcodebuild -version says: Xcode $found" walk --udid $A --bundle-id x
   echo 27.2 > "$FAKE/xcode"
   echo $found > "$FAKE/ios"
-  refused "needs a simulator with iOS 27.2 or later. $A has iOS $found." walk --udid $A --bundle-id x
+  unready "needs a simulator with iOS 27.2 or later. $A has iOS $found." walk --udid $A --bundle-id x
   echo 27.2 > "$FAKE/ios"
 done
 said "On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
@@ -258,7 +270,7 @@ check "a refusal of a version says why"
 for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
   $asked > "$work/out" 2> "$work/err"
   [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
-    $(grep -c -E '^  (0|1|128\+n) ' "$work/out") == 3 ]] && grep -q "^Usage:" "$work/out" &&
+    $(grep -c -E '^  (0|1|2|128\+n) ' "$work/out") == 4 ]] && grep -q "^Usage:" "$work/out" &&
     grep -q -F -- 'doctor --udid "$UDID"' "$work/out" && grep -q "/bin/talkover diff --help$" "$work/out"
   check "${asked##*/}: the usage, three examples, where diff is and the exit codes on stdout, exit 0"
 done
@@ -295,6 +307,15 @@ TEST_RUNNER_TALKOVER_MAX_MOVES=7 walk "$(tr A-F a-f <<< $A)" --max-repeats 5 && 
 check "the runner gets every parameter, none from the caller's environment; a UDID in small letters"
 (cd "$work" && walk $A --pictures shots) && [[ -d $work/shots ]] && parameters | grep -qx "TALKOVER_PICTURES=$(cd "$work" && pwd -P)/shots"
 check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
+walk $A --max-steps 7 && printed && parameters | grep -qx TALKOVER_MAX_MOVES=7
+check "--max-steps: handed over as the most moves"
+"$runner/run.sh" walk --bundle-id com.example.app > "$work/out" 2> "$work/err" && printed &&
+  said "No --udid: using $A (iOS 27.2), the one booted simulator with iOS 27.2 or later."
+check "a walk without --udid: the one booted simulator with iOS 27.2 or later, named on stderr"
+echo old > "$work/lines.jsonl"
+(cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
+  (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
+check "--out, relative to the caller: the lines of a walk and an audit go into that file, overwritten, and not to stdout"
 for seconds in 0 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"
@@ -331,6 +352,11 @@ wait $pid 2> /dev/null
 check "SIGTERM during the build ends run.sh at once"
 walk $A && builds 6
 check "the walk after that waits for that build, and builds again"
+cache=$(cd "$work" && pwd -P)/cache
+(cd "$work" && TALKOVER_BUILD_DIR=cache walk $A) && printed && builds 7 && said "Building the runner first, in $cache." &&
+  [[ -e $cache/.built ]] && (cd "$work" && TALKOVER_BUILD_DIR=cache "$runner/run.sh" doctor > "$work/out") &&
+  grep -q -F "\"name\":\"runner\",\"ok\":true,\"detail\":\"Built in $cache," "$work/out"
+check "TALKOVER_BUILD_DIR, relative to the caller: the walk builds there, and doctor looks there"
 
 echo "# Every way out"
 for signal in INT TERM HUP; do
@@ -466,9 +492,9 @@ echo 27.2 > "$FAKE/ios"
 echo 27.0 > "$FAKE/xcode"
 before=$(ls -l "$FAKE" "$runner")
 talkover doctor --udid $D > "$work/out" 2> "$work/err"
-[[ $? == 1 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
+[[ $? == 2 && $(ls -l "$FAKE" "$runner") == "$before" ]] && grep -q '"name":"xcode","ok":false,.*"fix":' "$work/out" &&
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
-check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 1"
+check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 2"
 echo 27.2 > "$FAKE/xcode"
 touch "$runner/TalkOverRunner/VoiceOverTests.swift"
 "$runner/run.sh" doctor > "$work/out" 2> "$work/err"

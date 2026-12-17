@@ -6,12 +6,22 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - `branding` in `action.yml`, the badge of the action on the GitHub Marketplace: Feather's `volume-2` icon on blue. RELEASING.md says how a release lists the action there.
+- `TALKOVER_BUILD_DIR`: when set, `run.sh` builds the runner in that folder, and `doctor` looks for the build there.
+- `walk --max-steps <n>`: the walk stops after n moves of VoiceOver. `--max-moves` stays, as another name for it; giving both is an error.
+- `--out <file>` for `walk`, `audit` and `tree`: the JSON lines go into that file, made or overwritten, instead of stdout. A relative path is relative to the caller's folder, as with `--pictures`.
+- The npm package `talkover`: `npx talkover walk …` without a clone, and `walk()` and `walkAll()` for a script or a test, with TypeScript types. The library comes as an ES module for `import` and as CommonJS for `require()`, so the Jest setup of a React Native or Expo app loads it with no flag. Before a command it checks macOS, Xcode and the iOS runtime, and says in one sentence what is missing (exit 2). It builds the runner in `~/Library/Caches/talkover/<Xcode build>/<version>/`, and adds `cache clear`, `--version` and `--verbose`. An abort or a `break` stops a walk as Ctrl+C does, and the loop ends after VoiceOver is off. No runtime dependency and no install script. The README, the quick start, the home page and the React Native recipe show it, and a new page describes the API.
+- `examples/jest/`: a Jest test that walks Settings through the npm package.
+- CI: the job "npm package" builds, tests and packs the package. `release.yml` checks the version in `package.json` against the tag, and its new job `npm` publishes the package with trusted publishing, unless that version is on npm already. RELEASING.md has the steps, with the first publish by hand.
+- `--udid` may be left out of `walk`, `audit`, `tree` and `turn`: with exactly one booted simulator with iOS 27.2 or later, that one is used, and stderr names it. With none or several, the command exits 2; with several, stderr lists them.
 
 ### Changed
 
+- Exit 2 means "not ready": Xcode or the simulator's iOS older than 27.2, a simulator that is not booted or not found, none or several booted without `--udid`, and `doctor` with a failed check. These exited 1 before. A held lock, a wrong option and a failed build still exit 1. `talkover diff` keeps its own 0, 1 and 2.
 - Docs home page: the walk animation in the hero (a still frame with reduced motion), a GitHub link in the header and the hero, the logo's teal as the site's colour, four cards, install in tabs, and the walk of Settings as a 32-second clip with VoiceOver's voice and captions next to its 13 stops; the JSON cut to three lines with all 15 in a details element. The FAQ says a muted walk was tried, and Related tools points to the clip.
 - Limits: `utterance` is the text that Apple's call returns, which is not always what VoiceOver says. An icon-font button without a label comes back as the font's private-use character, while VoiceOver says "Unspeakable English text".
 
@@ -69,5 +79,6 @@ The first version on its own, taken out of an earlier project without its histor
 - `ios/test-run.sh`: the checks without a simulator.
 - The Apache License 2.0.
 
-[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jeltehomminga/talkover/releases/tag/v0.7.0

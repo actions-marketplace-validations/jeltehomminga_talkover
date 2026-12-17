@@ -22,7 +22,7 @@ Each of these tools goes its own way with screen readers in tests, and each does
 - **Lines that a program can trust.** Every line has a `schemaVersion`, and the lines of a walk are described in a published JSON Schema, `schema/walk.schema.json`. A script, a CI job or an AI agent can read them, and can tell when their form changes. See [JSON output](/talkover/json-output/).
 - **A picture of each stop.** With `--pictures`, a walk keeps a screenshot after every move, and the line says where VoiceOver's ring was.
 - **Cut texts are marked.** VoiceOver sometimes cuts a text at 64 characters. Every text of exactly that length gets `"possiblyTruncated":true`.
-- **Nothing else to install.** Xcode, and `zsh`, `jq`, `lockf` and `perl`, which come with macOS.
+- **Nothing else to install.** Xcode, and `zsh`, `jq`, `lockf` and `perl`, which come with macOS. Only npm's `talkover` needs Node.
 - **Made to run without a person watching.** `doctor` says what is missing and changes nothing. A lock per simulator keeps two runs apart. A stop ends a walk cleanly, and VoiceOver is off after every run.
 - **You can listen along.** `--pause` lets VoiceOver finish each stop, and the home page has [a clip of a walk of Settings](/talkover/#what-voiceover-said-in-settings) with VoiceOver's voice.
 - **Recipes** for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/), [UIKit](/talkover/recipes/uikit/), [AI agents](/talkover/recipes/ai-agent/) and [CI](/talkover/recipes/ci/), and an Agent Skill.

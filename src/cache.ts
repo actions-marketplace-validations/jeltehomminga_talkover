@@ -1,0 +1,24 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+// Where npm's talkover builds the runner: one folder per Xcode build and TalkOver version, so that each builds once.
+import { existsSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { root, version } from './environment.js';
+
+export const cacheRoot = () => join(homedir(), 'Library', 'Caches', 'talkover');
+
+/** The folder for run.sh's TALKOVER_BUILD_DIR. */
+export const buildDir = (xcodeBuild: string) => join(cacheRoot(), xcodeBuild, version);
+
+/** TALKOVER_BUILD_DIR for run.sh. None in a clone: its edited runner builds in ios/build, not in a version's folder. */
+export const buildEnv = (xcodeBuild: string): Record<string, string> =>
+  existsSync(join(root, '.git')) ? {} : { TALKOVER_BUILD_DIR: buildDir(xcodeBuild) };
+
+/** Removes every build. Returns the folder it removed, or undefined when there was none. */
+export function clearCache(): string | undefined {
+  const folder = cacheRoot();
+  if (!existsSync(folder)) return undefined;
+  rmSync(folder, { recursive: true, force: true });
+  return folder;
+}

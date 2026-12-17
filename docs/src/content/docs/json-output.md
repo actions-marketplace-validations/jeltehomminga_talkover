@@ -9,7 +9,7 @@ TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else go
 - `schemaVersion` is the number `1`. It goes up when a field is renamed or removed, or changes its type or meaning. A new field can come without it, so skip the keys you do not know.
 - Frames and seconds are numbers with at most two decimals. A frame is in points, from the top left of the screen: `{"x":16,"y":168,"width":370,"height":90.33}`.
 - The lines arrive one by one while the command runs, and each one arrives whole.
-- Every command writes a `start` line first and an `end` line last. When there is no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` and `diff` are the exceptions: they start no runner, and write no `start` line. `diff` ends with a `same` or `different` line.
+- Every command writes a `start` line first and an `end` line last. When there is a `start` line and no `end` line, the runner or xcodebuild ended early, and the exit code is 1. `doctor` and `diff` are the exceptions: they start no runner, and write no `start` line. `diff` ends with a `same` or `different` line.
 
 The lines of a walk are also described as a JSON Schema (draft 2020-12), in `schema/walk.schema.json` in the repo. `npm run check:schema` in `docs/` checks the recorded walk of Settings against it. The schema allows keys it does not list, so a line with a new field still fits it; `check:schema` holds TalkOver's own lines to the listed fields.
 
@@ -203,7 +203,7 @@ The checks, in this order:
 | `checks` | number | The number of `check` lines |
 | `failed` | array | The names of the checks that failed, `[]` when none did |
 
-Exit 0 when every check passed, 1 otherwise. On stderr, every check that failed with its fix, and a line with the count.
+Exit 0 when every check passed, 2 otherwise. On stderr, every check that failed with its fix, and a line with the count.
 
 ## A diff
 
@@ -259,7 +259,8 @@ Exit 0 when the walks are the same, 1 when they differ, and 2 when a file cannot
 | Code | When |
 |---|---|
 | `0` | The command ran, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
-| `1` | It could not start: a wrong option, an Xcode older than 27.2, a simulator that is not booted or has an iOS older than 27.2, a lock that stayed taken for 5 seconds, a folder for `--pictures` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off. `doctor`: a check failed |
+| `1` | It could not start: a wrong option, a lock that stayed taken for 5 seconds, a folder for `--pictures` or a file for `--out` that cannot be made, or a build that failed. Or the `end` line says `"error"`, also after a stop. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off |
+| `2` | Not ready: no macOS, an Xcode older than 27.2, a simulator that is not booted, not found or has an iOS older than 27.2, or, without `--udid`, none or several booted simulators with iOS 27.2 or later. npm's `talkover` also gives 2 when no iOS runtime of 27.2 or later is installed. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 `diff` has its own: 0 the same, 1 different, 2 a file that cannot be read or holds no walk, or a wrong option. See [A diff](#a-diff).

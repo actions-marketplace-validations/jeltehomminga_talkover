@@ -41,6 +41,7 @@ export default defineConfig({
         { slug: 'quick-start' },
         { slug: 'how-it-works' },
         { slug: 'json-output' },
+        { slug: 'javascript-api' },
         {
           label: 'Recipes',
           items: [

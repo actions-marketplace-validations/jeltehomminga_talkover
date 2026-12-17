@@ -1,8 +1,10 @@
 # Makes a GitHub Release when a tag such as v0.7.0 is pushed: a tarball of the tagged files and its sha256,
 # with the notes from that version's part of CHANGELOG.md. The tarball leaves out the site (docs/), the sound
 # (examples/*.m4a), .github/ and packaging/: TalkOver runs without them. The Homebrew formula and install.sh
-# install from it; RELEASING.md has the steps. Each action is pinned to a full commit SHA, with its version in
-# the comment.
+# install from it. Then the job npm publishes the npm package talkover of the same version, with trusted
+# publishing (OpenID Connect, no token, provenance by itself), and skips it with a notice when that version is
+# on npm already, as 0.8.0 is, published by hand. RELEASING.md has the steps. Each action is pinned to a full
+# commit SHA, with its version in the comment.
 name: Release
 
 on:
@@ -30,6 +32,8 @@ jobs:
           version=${TAG#v}
           grep -q -F "static let version = \"$version\"" ios/TalkOverRunner/Run.swift ||
             { echo "::error::Run.swift does not say version $version."; exit 1; }
+          [[ $(jq -r .version package.json) == "$version" ]] ||
+            { echo "::error::package.json does not say version $version."; exit 1; }
           name=talkover-$version.tar.gz
           git archive --prefix="talkover-$version/" -o "$name" HEAD -- . ':!docs' ':!examples/*.m4a' ':!.github' ':!packaging'
           sha256sum "$name" > "$name.sha256"
@@ -42,3 +46,38 @@ jobs:
         run: >-
           gh release create "$TAG" "talkover-${TAG#v}.tar.gz" "talkover-${TAG#v}.tar.gz.sha256"
           --repo "$GITHUB_REPOSITORY" --verify-tag --title "TalkOver ${TAG#v}" --notes-file notes.md
+
+  npm:
+    name: npm
+    needs: release
+    # GitHub-hosted, as trusted publishing needs, and the Mac of CI's job "npm package": the tests start zsh
+    # scripts, and the package is for macOS only ("os").
+    runs-on: xcode-27
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # for trusted publishing: npm takes GitHub's OpenID Connect token instead of an npm token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check that npm is 11.5.1 or later, as trusted publishing needs
+        run: |
+          IFS=. read -r major minor patch <<< "$(npm --version)"
+          ((major > 11 || major == 11 && (minor > 5 || minor == 5 && patch >= 1))) ||
+            { echo "::error::npm $(npm --version) is older than 11.5.1, which trusted publishing needs."; exit 1; }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Publish, unless this version is on npm already
+        run: |
+          version=$(jq -r .version package.json)
+          if [[ -n $(npm view "talkover@$version" version 2> /dev/null) ]]; then
+            echo "::notice::talkover $version is on npm already, so this job publishes nothing."
+          else
+            npm publish
+          fi
