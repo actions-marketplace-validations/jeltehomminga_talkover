@@ -27,7 +27,9 @@ ios/TalkOver.xcodeproj     the UI-test bundle dev.talkover.runner
 ios/TalkOverRunner/        the Swift UI-test runner that drives VoiceOver
 package.json               the npm package talkover; its version is Run.swift's, and "files" says what is packed
 src/                       the npm package (TypeScript): cli.ts the command, index.ts walk() and walkAll(),
-                           engine.ts starts bin/talkover, environment.ts the guard, cache.ts the build folder
+                           engine.ts starts bin/talkover, environment.ts the guard, cache.ts the build folder,
+                           root.cts the package folder (CommonJS, so that both builds can load it)
+tsconfig.cjs.json          the CommonJS build of the library in dist/cjs, next to the ES module one in dist/
 test/                      node:test checks of the npm package, with fake-talkover in place of run.sh
 examples/jest/             a Jest test that walks Settings through the npm package; not packed
 schema/walk.schema.json    the JSON Schema of a walk's lines
