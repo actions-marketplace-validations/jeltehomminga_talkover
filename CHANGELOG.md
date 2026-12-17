@@ -15,7 +15,7 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - The npm package `talkover`: `npx talkover walk …` without a clone, and `walk()` and `walkAll()` for a script or a test, with TypeScript types. Before a command it checks macOS, Xcode and the iOS runtime, and says in one sentence what is missing (exit 2). It builds the runner in `~/Library/Caches/talkover/<Xcode build>/<version>/`, and adds `cache clear`, `--version` and `--verbose`. An abort or a `break` stops a walk as Ctrl+C does, and the loop ends after VoiceOver is off. No runtime dependency and no install script. The README, the quick start, the home page and the React Native recipe show it, and a new page describes the API.
 - `examples/jest/`: a Jest test that walks Settings through the npm package.
 - CI: the job "npm package" builds, tests and packs the package. `release.yml` checks the version in `package.json` against the tag, and its new job `npm` publishes the package with trusted publishing, unless that version is on npm already. RELEASING.md has the steps, with the first publish by hand.
-- `--udid` may be left out of `walk`, `audit`, `tree` and `turn`: with exactly one booted simulator with iOS 27.2 or later, that one is used, and stderr names it. With none or several, the command exits 2 and lists them.
+- `--udid` may be left out of `walk`, `audit`, `tree` and `turn`: with exactly one booted simulator with iOS 27.2 or later, that one is used, and stderr names it. With none or several, the command exits 2; with several, stderr lists them.
 
 ### Changed
 

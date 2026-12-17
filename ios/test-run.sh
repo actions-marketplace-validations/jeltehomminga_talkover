@@ -354,8 +354,8 @@ walk $A && builds 6
 check "the walk after that waits for that build, and builds again"
 cache=$(cd "$work" && pwd -P)/cache
 (cd "$work" && TALKOVER_BUILD_DIR=cache walk $A) && printed && builds 7 && said "Building the runner first, in $cache." &&
-  [[ -e $cache/.built ]] && (cd "$work" && TALKOVER_BUILD_DIR=cache "$runner/run.sh" doctor) |
-  grep -q -F "\"name\":\"runner\",\"ok\":true,\"detail\":\"Built in $cache,"
+  [[ -e $cache/.built ]] && (cd "$work" && TALKOVER_BUILD_DIR=cache "$runner/run.sh" doctor > "$work/out") &&
+  grep -q -F "\"name\":\"runner\",\"ok\":true,\"detail\":\"Built in $cache," "$work/out"
 check "TALKOVER_BUILD_DIR, relative to the caller: the walk builds there, and doctor looks there"
 
 echo "# Every way out"
