@@ -10,6 +10,8 @@ import { cleanup, env, home, kept, pkg, repo, reset, setOldest } from './fakes.t
 after(cleanup);
 beforeEach(reset);
 
+const version: string = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).version;
+
 const talkover = (args: string[], extra: Record<string, string> = {}, node: string[] = []) =>
   spawnSync(process.execPath, [...node, join(pkg, 'dist', 'cli.js'), ...args], {
     env: { ...process.env, ...env, ...extra },
@@ -20,7 +22,7 @@ test('walk: the arguments without --verbose, the build folder, stdout byte for b
   const run = talkover(['walk', '--bundle-id', 'x', '--max-steps', '3', '--verbose']);
   assert.equal(run.status, 0);
   assert.equal(kept('args'), 'walk --bundle-id x --max-steps 3');
-  assert.equal(kept('build-dir'), join(home, 'Library', 'Caches', 'talkover', '27C5040e', '0.7.0'));
+  assert.equal(kept('build-dir'), join(home, 'Library', 'Caches', 'talkover', '27C5040e', version));
   assert.equal(run.stdout.split('\n').length, 6);
   assert.match(run.stdout, /^\{"type":"start","schemaVersion":1,"runner":"0.7.0",/);
 });
@@ -82,7 +84,7 @@ test('cache clear removes ~/Library/Caches/talkover and names it', () => {
 });
 
 test('--version, and --help with the exit codes and the docs', () => {
-  assert.equal(talkover(['--version']).stdout, '0.7.0\n');
+  assert.equal(talkover(['--version']).stdout, `${version}\n`);
   const run = talkover(['--help']);
   assert.equal(run.status, 0);
   assert.match(run.stdout, /\n  2      not ready: /);
