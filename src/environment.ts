@@ -40,8 +40,9 @@ export function recent(have: string, need: string): boolean {
   return true;
 }
 
+// process.env given, as Jest hands each test file its own copy, which execFileSync would not use by itself.
 const run = (command: string, args: string[]) =>
-  execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync(command, args, { encoding: 'utf8', env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** The two lines of `xcodebuild -version`, such as "Xcode 27.2" and "27C5040e"; undefined when it does not run. */
 export function xcode(): { name: string; build: string } | undefined {
