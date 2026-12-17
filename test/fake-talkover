@@ -1,0 +1,27 @@
+#!/bin/zsh -f
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
+# Takes the place of bin/talkover in the tests: keeps its arguments, TALKOVER_BUILD_DIR and pid in $FAKE, and
+# plays run.sh as $FAKE_RUN says.
+print -r -- "$*" > $FAKE/args
+print -r -- "${TALKOVER_BUILD_DIR-unset}" > $FAKE/build-dir
+print $$ > $FAKE/pid
+step() { print -r -- "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$1,\"utterance\":\"Stop $1\",\"possiblyTruncated\":false,\"moved\":true,\"ring\":{\"x\":16,\"y\":119.67,\"width\":133,\"height\":40.67},\"seconds\":0.5}"; }
+print -r -- '{"type":"start","schemaVersion":1,"runner":"0.7.0","xcode":"27.2","ios":"27.2","bundleId":"x"}'
+case $FAKE_RUN in
+  long) # until SIGINT, which it answers as run.sh does: an end line, a moment to turn VoiceOver off, exit 1
+    trap 'print INT > $FAKE/signal; print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"error\",\"message\":\"The walk was stopped.\",\"steps\":1}"; sleep 0.3; print > $FAKE/ended; exit 1' INT
+    for i in {1..300}; do step $i; sleep 0.1; done ;;
+  signal) kill -TERM $$ ;;
+  error)
+    step 1
+    print -r -- '{"type":"end","schemaVersion":1,"reason":"error","message":"The app \"x\" is not running.","steps":1}'
+    print -u2 'The walk ended with an error: The app "x" is not running.'
+    exit 1 ;;
+  no-end) step 1; exit 0 ;;
+  *)
+    step 1
+    print -r -- '{"type":"stay","schemaVersion":1,"utterance":"Stop 1","possiblyTruncated":false,"moved":false,"ring":null,"seconds":0.4}'
+    print -r -- '{"type":"step","schemaVersion":1,"index":2,"utterance":null,"error":"noSpeech","moved":null,"ring":null,"seconds":1.5,"picture":"002.png"}'
+    print -r -- '{"type":"end","schemaVersion":1,"reason":"limit","steps":2}' ;;
+esac
