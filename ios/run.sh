@@ -18,11 +18,12 @@ here=${0:A:h} # the folder of this script; inside a function $0 is the function'
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk --udid <udid> --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
-       $0 audit --udid <udid> --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
-       $0 tree --udid <udid> --bundle-id <id> [--out file]
-       $0 turn --udid <udid> --orientation portrait|landscape
+usage="Usage: $0 walk [--udid <udid>] --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
+       $0 audit [--udid <udid>] --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
+       $0 tree [--udid <udid>] --bundle-id <id> [--out file]
+       $0 turn [--udid <udid>] --orientation portrait|landscape
        $0 doctor [--udid <udid>]
+Without --udid, a command uses the one booted simulator with iOS $oldest or later.
 The kinds, all by default: ${(j:, :)kinds}.
 --max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
 --out writes the JSON lines into that file, made or overwritten, instead of stdout."
@@ -47,6 +48,11 @@ say() (print -r -- "$1" >&2)
 fail() {
   say "$1"
   exit 1
+}
+
+not_ready() { # this Mac or the simulator is not ready for a run
+  say "$1"
+  exit 2
 }
 
 # The checks that a run and doctor share. Each one leaves what is wrong in $problem.
@@ -81,6 +87,16 @@ check_simulator() {
   recent $found
 }
 
+# The booted simulators with iOS $oldest or later: their UDIDs in $booted, the same with their iOS in $named.
+find_booted() {
+  local line header
+  booted=() named=()
+  for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
+    [[ $line == '-- '* ]] && header=${${line#-- iOS }% --}
+    recent $header && [[ $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1]) named+=("$match[1] (iOS $header)")
+  done
+}
+
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 
 # Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
@@ -107,7 +123,7 @@ voiceover_on() {
 doctor() {
   local -a failed booted named
   local -aU runtimes # a Mac can have two runtimes of the same iOS version
-  local checks=0 name line header verdict
+  local checks=0 name line verdict
   json() { # a JSON string
     local text=${1//\\/\\\\}
     text=${text//\"/\\\"}
@@ -148,10 +164,7 @@ doctor() {
       "Boot a simulator with iOS $oldest or later (xcrun simctl boot <udid>) and give its UDID. xcrun simctl list devices shows them. $why"
     (($failed[(Ie)simulator])) && udid=
   else
-    for line in "${(@f)$(xcrun simctl list devices booted 2> /dev/null)}"; do
-      [[ $line == '-- '* ]] && header=${${line#-- iOS }% --}
-      recent $header && [[ $line =~ '\(([0-9A-F-]{36})\) \(Booted\)' ]] && booted+=($match[1]) named+=("$match[1] (iOS $header)")
-    done
+    find_booted
     udid=${booted[1]}
     (($#booted == 1)) || udid=
     found="Booted with iOS $oldest or later: ${(j:, :)named}."
@@ -196,25 +209,25 @@ case $command in
   walk)
     method=testWalk
     allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures --out)
-    required=(--udid --bundle-id)
+    required=(--bundle-id)
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
     method=testAudit
     allowed=(--udid --bundle-id --kinds --out)
-    required=(--udid --bundle-id)
+    required=(--bundle-id)
     stopping="The audit ends when the kind that is running is done."
     ;;
   tree)
     method=testTree
     allowed=(--udid --bundle-id --out)
-    required=(--udid --bundle-id)
+    required=(--bundle-id)
     stopping="The tree dump ends when its snapshot is done."
     ;;
   turn)
     method=testTurn
     allowed=(--udid --orientation)
-    required=(--udid --orientation)
+    required=(--orientation)
     stopping="The turn ends in a moment."
     ;;
   doctor)
@@ -254,6 +267,13 @@ for name in "$asked[@]"; do
 done
 udid=${(U)option[--udid]}
 [[ $command == doctor ]] && doctor
+if [[ -z $udid ]]; then
+  find_booted
+  (($#booted)) || not_ready "No simulator with iOS $oldest or later is booted. Boot one (xcrun simctl boot <udid>), or give --udid."
+  (($#booted == 1)) || not_ready "Give --udid: $#booted simulators with iOS $oldest or later are booted: ${(j:, :)named}."
+  udid=$booted[1]
+  say "No --udid: using $named[1], the one booted simulator with iOS $oldest or later."
+fi
 check_udid || fail "$problem"
 pictures=${option[--pictures]:+${option[--pictures]:a}} # before the cd: relative to the folder of the caller
 out=${option[--out]:+${option[--out]:a}}

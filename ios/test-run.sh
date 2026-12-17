@@ -65,8 +65,10 @@ case "$2 $3" in
   "getenv "*) cat "$FAKE/ios" ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
   "list runtimes") echo "iOS $(cat "$FAKE/ios") (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
-  "list devices") printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " \
-    "-- iOS $(cat "$FAKE/ios") --" "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) " ;;
+  "list devices")
+    printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " "-- iOS $(cat "$FAKE/ios") --"
+    [[ $FAKE_MODE == none-booted ]] || echo "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) "
+    [[ $FAKE_MODE != two-booted ]] || echo "    iPhone (BBBBBBBB-0000-0000-0000-00000000000B) (Booted) " ;;
 esac
 END
 
@@ -219,11 +221,15 @@ refused() { # the words to expect, then the arguments
   [[ $? == 1 && ! -s $work/out ]] && said "$1"
   check "refused: run.sh ${*:2}"
 }
+unready() { # the same, with exit 2: this Mac or the simulator is not ready
+  "$runner/run.sh" "${@:2}" > "$work/out" 2> "$work/err"
+  [[ $? == 2 && ! -s $work/out ]] && said "$1"
+  check "not ready, exit 2: ${FAKE_MODE:+$FAKE_MODE, }run.sh ${*:2}"
+}
 refused "Usage:"
 refused "Usage:" run
 refused "Usage:" walk
 refused "Usage:" walk --udid $A
-refused "Usage:" walk --bundle-id x
 refused "--bundle-id needs a value" walk --udid $A --bundle-id
 refused "--udid needs a value" walk --udid --bundle-id x
 refused "Unknown option: --speed" walk --udid $A --bundle-id x --speed 2
@@ -247,6 +253,8 @@ refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A -
 refused "Usage:" turn --udid $A
 refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
+FAKE_MODE=none-booted unready "No simulator with iOS 27.2 or later is booted." walk --bundle-id x
+FAKE_MODE=two-booted unready "Give --udid: 2 simulators with iOS 27.2 or later are booted: $A (iOS 27.2), $B (iOS 27.2)." walk --bundle-id x
 refused "not booted or does not exist" walk --udid $D --bundle-id x
 refused "$C has iOS 27.0" walk --udid $C --bundle-id x
 for found in 27.1 26.5; do
@@ -301,6 +309,9 @@ check "the runner gets every parameter, none from the caller's environment; a UD
 check "--pictures: a folder relative to the caller, made by run.sh, handed over with its full path"
 walk $A --max-steps 7 && printed && parameters | grep -qx TALKOVER_MAX_MOVES=7
 check "--max-steps: handed over as the most moves"
+"$runner/run.sh" walk --bundle-id com.example.app > "$work/out" 2> "$work/err" && printed &&
+  said "No --udid: using $A (iOS 27.2), the one booted simulator with iOS 27.2 or later."
+check "a walk without --udid: the one booted simulator with iOS 27.2 or later, named on stderr"
 echo old > "$work/lines.jsonl"
 (cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
   (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
