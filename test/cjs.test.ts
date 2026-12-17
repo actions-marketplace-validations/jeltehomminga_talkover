@@ -26,8 +26,9 @@ test('walkAll through the CommonJS build finds bin/talkover', async () => {
 });
 
 test('the types of the require side: a .cts file that requires talkover', () => {
+  // node16, as nodenext lets a .cts file require ES module types and so would not notice them here.
   const tsc = spawnSync(join(repo, 'node_modules', '.bin', 'tsc'), ['--ignoreConfig', '--noEmit', '--strict',
-    '--module', 'nodenext', '--types', 'node', '--skipLibCheck', 'test/require.cts'], { cwd: repo, encoding: 'utf8' });
+    '--module', 'node16', '--types', 'node', '--skipLibCheck', 'test/require.cts'], { cwd: repo, encoding: 'utf8' });
   assert.equal(tsc.stdout, '');
   assert.equal(tsc.status, 0);
 });
