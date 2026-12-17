@@ -30,27 +30,33 @@ It is for iOS developers and testers who want to know what VoiceOver says in the
 
 - **Simulator only.** No walks on a device.
 - **macOS only, with Xcode 27.2 or later and iOS 27.2 or later.**
+- **Node 20 or later** for `npx talkover` and the JavaScript API. Homebrew, `install.sh` and a clone need no Node.
 - **It plays aloud.** VoiceOver speaks through the Mac's sound during every walk. Muted, the walk gives the same text.
 
 More, such as text that VoiceOver cuts at 64 characters: [Limits](https://jeltehomminga.github.io/talkover/limits/).
 
 ## Quick start
 
-Install with [Homebrew](https://brew.sh), then walk Apple's Settings app on a booted iPhone simulator:
+With Node 20 or later, walk Apple's Settings app on a booted iPhone simulator, without installing anything first:
+
+```sh
+xcrun simctl launch booted com.apple.Preferences
+npx talkover walk --bundle-id com.apple.Preferences \
+  --max-steps 12 --pictures /tmp/settings-walk
+```
+
+Without `--udid`, TalkOver walks the one booted simulator with iOS 27.2 or later. The first walk builds TalkOver's runner, in 5 to 10 seconds.
+
+Or install with [Homebrew](https://brew.sh), and leave out `npx`:
 
 ```sh
 brew trust --formula jeltehomminga/tap/talkover
 brew install jeltehomminga/tap/talkover
-UDID=$(xcrun simctl list devices booted \
-  | grep -m1 -oE '[0-9A-F-]{36}')
-xcrun simctl launch "$UDID" com.apple.Preferences
-talkover walk --udid "$UDID" --bundle-id com.apple.Preferences \
-  --max-moves 12 --pictures /tmp/settings-walk
 ```
 
-The first line lets Homebrew 7 install this one formula from a tap outside Homebrew, and nothing else. The `UDID` line takes the first booted simulator, and the next opens Settings on it.
+The first line lets Homebrew 7 install this one formula from a tap outside Homebrew, and nothing else.
 
-When something does not work, run `talkover doctor --udid "$UDID"` first. It says what to fix, and changes nothing.
+When something does not work, run `npx talkover doctor` first. It says what to fix, and changes nothing.
 
 Other ways to install and every command are on the [Quick start page](https://jeltehomminga.github.io/talkover/quick-start/).
 
@@ -76,6 +82,19 @@ One JSON line per stop on stdout, between a `start` and an `end` line, and with 
 ```
 
 Every line and field: [JSON output](https://jeltehomminga.github.io/talkover/json-output/), and the [JSON Schema](schema/walk.schema.json).
+
+## Use it from JavaScript
+
+`npm install --save-dev talkover` gives a test `walk()` and `walkAll()`:
+
+```js
+import { walkAll } from 'talkover';
+
+const stops = await walkAll({ bundleId: 'com.apple.Preferences', maxSteps: 12 });
+console.log(stops.map((stop) => stop.utterance));
+```
+
+`require('talkover')` works too, so a React Native or Expo app's own Jest setup loads it with no flag. `walk()` yields each stop as it comes. An `AbortSignal` or a `break` stops the walk, and TalkOver turns VoiceOver off before the loop ends: [JavaScript API](https://jeltehomminga.github.io/talkover/javascript-api/).
 
 ## Hear it
 
@@ -125,6 +144,7 @@ Other agents that read Agent Skills can use the folder `skills/talkover/`. The [
 - [Quick start](https://jeltehomminga.github.io/talkover/quick-start/): every way to install, the commands, and what to read in the output
 - [How it works](https://jeltehomminga.github.io/talkover/how-it-works/): the walk, VoiceOver's ring, the lock
 - [JSON output](https://jeltehomminga.github.io/talkover/json-output/): every line and field
+- [JavaScript API](https://jeltehomminga.github.io/talkover/javascript-api/): `walk()` and `walkAll()` in a test
 - Recipes: [React Native](https://jeltehomminga.github.io/talkover/recipes/react-native/), [SwiftUI](https://jeltehomminga.github.io/talkover/recipes/swiftui/), [UIKit](https://jeltehomminga.github.io/talkover/recipes/uikit/), [an AI agent](https://jeltehomminga.github.io/talkover/recipes/ai-agent/), [CI](https://jeltehomminga.github.io/talkover/recipes/ci/)
 - [EN 301 549](https://jeltehomminga.github.io/talkover/en-301-549/): what a transcript is evidence for
 - [Limits](https://jeltehomminga.github.io/talkover/limits/), [FAQ](https://jeltehomminga.github.io/talkover/faq/) and [the accessibility of the site](https://jeltehomminga.github.io/talkover/accessibility/)

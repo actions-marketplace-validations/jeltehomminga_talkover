@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 The TalkOver contributors
+// SPDX-License-Identifier: Apache-2.0
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, beforeEach, test } from 'node:test';
+import { cleanup, env, home, kept, pkg, repo, reset, setOldest } from './fakes.ts';
+
+after(cleanup);
+beforeEach(reset);
+
+const talkover = (args: string[], extra: Record<string, string> = {}, node: string[] = []) =>
+  spawnSync(process.execPath, [...node, join(pkg, 'dist', 'cli.js'), ...args], {
+    env: { ...process.env, ...env, ...extra },
+    encoding: 'utf8',
+  });
+
+test('walk: the arguments without --verbose, the build folder, stdout byte for byte, the exit code', () => {
+  const run = talkover(['walk', '--bundle-id', 'x', '--max-steps', '3', '--verbose']);
+  assert.equal(run.status, 0);
+  assert.equal(kept('args'), 'walk --bundle-id x --max-steps 3');
+  assert.equal(kept('build-dir'), join(home, 'Library', 'Caches', 'talkover', '27C5040e', '0.7.0'));
+  assert.equal(run.stdout.split('\n').length, 6);
+  assert.match(run.stdout, /^\{"type":"start","schemaVersion":1,"runner":"0.7.0",/);
+});
+
+test('a clone sets no TALKOVER_BUILD_DIR: run.sh builds in its ios/build', () => {
+  writeFileSync(join(pkg, '.git'), 'gitdir: elsewhere\n');
+  try {
+    assert.equal(talkover(['walk', '--bundle-id', 'x']).status, 0);
+    assert.equal(kept('build-dir'), 'unset');
+  } finally {
+    rmSync(join(pkg, '.git'));
+  }
+});
+
+test("run.sh's exit code, and 128+n for a signal", () => {
+  assert.equal(talkover(['walk', '--bundle-id', 'x'], { FAKE_RUN: 'error' }).status, 1);
+  assert.equal(talkover(['walk', '--bundle-id', 'x'], { FAKE_RUN: 'signal' }).status, 143);
+});
+
+test('doctor and diff need no guard', () => {
+  for (const command of ['doctor', 'diff']) {
+    assert.equal(talkover([command], { FAKE_XCODE: '26.4' }).status, 0);
+    assert.equal(kept('args'), command);
+  }
+});
+
+test('the guard: one line, exit 2, no stack trace, nothing started; Xcode and iOS 27.10 pass', () => {
+  const refusals: [Record<string, string>, string[], RegExp][] = [
+    [{}, ['--import', 'data:text/javascript,Object.defineProperty(process,"platform",{value:"linux"})'], /only on macOS/],
+    [{ FAKE_XCODE: '26.4' }, [], /needs Xcode 27\.2 or later, and xcodebuild -version says Xcode 26\.4\./],
+    [{ FAKE_IOS: '27.1' }, [], /needs an iOS simulator runtime of 27\.2 or later/],
+  ];
+  for (const [extra, node, words] of refusals) {
+    const run = talkover(['walk', '--bundle-id', 'x'], extra, node);
+    assert.equal(run.status, 2);
+    assert.equal(run.stdout, '');
+    assert.match(run.stderr, words);
+    assert.match(run.stderr, /^[^\n]* How to set it up: https:\/\/jeltehomminga\.github\.io\/talkover\/quick-start\/\n$/);
+    assert.equal(kept('args'), undefined);
+  }
+  assert.equal(talkover(['walk', '--bundle-id', 'x'], { FAKE_XCODE: '27.10', FAKE_IOS: '27.10' }).status, 0);
+});
+
+test('the oldest version comes from run.sh', () => {
+  setOldest('28.0');
+  const run = talkover(['walk', '--bundle-id', 'x'], { FAKE_XCODE: '27.10' });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /needs Xcode 28\.0 or later/);
+});
+
+test('cache clear removes ~/Library/Caches/talkover and names it', () => {
+  const cache = join(home, 'Library', 'Caches', 'talkover');
+  mkdirSync(join(cache, '27C5040e', '0.7.0'), { recursive: true });
+  const run = talkover(['cache', 'clear']);
+  assert.equal(run.status, 0);
+  assert.equal(run.stderr, `Removed ${cache}.\n`);
+  assert.equal(existsSync(cache), false);
+  assert.match(talkover(['cache', 'clear']).stderr, /^Nothing to remove/);
+});
+
+test('--version, and --help with the exit codes and the docs', () => {
+  assert.equal(talkover(['--version']).stdout, '0.7.0\n');
+  const run = talkover(['--help']);
+  assert.equal(run.status, 0);
+  assert.match(run.stdout, /\n  2      not ready: /);
+  assert.match(run.stdout, /https:\/\/jeltehomminga\.github\.io\/talkover\/\n$/);
+});
+
+test("package.json has Run.swift's version", () => {
+  const swift = /static let version = "([^"]+)"/.exec(readFileSync(join(repo, 'ios', 'TalkOverRunner', 'Run.swift'), 'utf8'));
+  assert.equal(JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).version, swift?.[1]);
+});
+
+test('the packed files: dist, the sources of the runner and run.sh, and nothing else', () => {
+  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: repo, encoding: 'utf8' }));
+  const sources = execFileSync('git', ['ls-files', 'bin/talkover', 'lib/diff.zsh', 'ios/run.sh', 'ios/TalkOverRunner',
+    'ios/TalkOver.xcodeproj/project.pbxproj', 'ios/TalkOver.xcodeproj/xcshareddata', 'schema', 'LICENSE', 'NOTICE',
+    'README.md', 'package.json'], { cwd: repo, encoding: 'utf8' }).trim().split('\n');
+  const built = (names: string[]) => [...names.flatMap((name) => [`${name}.d.ts`, `${name}.js`]), 'root.cjs', 'root.d.cts'];
+  const dist = [...built(['cache', 'cli', 'engine', 'environment', 'index']),
+    ...[...built(['cache', 'engine', 'environment', 'index']), 'package.json'].map((file) => `cjs/${file}`)];
+  const expected = [...sources, ...dist.map((file) => `dist/${file}`)].sort();
+  assert.deepEqual(packed[0].files.map((file: { path: string }) => file.path).sort(), expected);
+});

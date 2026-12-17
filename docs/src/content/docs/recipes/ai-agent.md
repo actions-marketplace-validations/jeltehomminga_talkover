@@ -34,6 +34,7 @@ echo "exit $?"
 - The first run builds the runner, in 5 to 8 seconds.
 - Exit 0: the walk ran, also when it ended at a limit.
 - Exit 1: it could not run, ended with an error, or was stopped. stderr says why.
+- Exit 2: this Mac or the simulator is not ready, for instance Xcode older than 27.2 or a simulator that is not booted. stderr says what to fix.
 - Exit 128 plus the number of a signal: a signal ended it during the checks or the build.
 
 ## Read the end line first
@@ -99,6 +100,7 @@ Paste this into your agent's instructions file, and put in the path of your Talk
 - Run in one shell call: `set -o pipefail; <path to TalkOver>/ios/run.sh walk --udid <udid> --bundle-id <id> | tee walk.jsonl; echo "exit $?"`
 - One walk at a time per simulator. Run no UI tests on it during a walk. VoiceOver is off afterwards.
 - Exit 1: the walk could not run or broke off. Tell me what stderr says.
+- Exit 2: the Mac or the simulator is not ready. Tell me the fix that stderr gives, and change nothing yourself.
 - Read the lines with `jq -c 'del(.ring, .seconds, .picture)' walk.jsonl`.
 - Read the `end` line first and name its `reason`. `limit`: the screen may go on. `error`: quote its `message`. No `end` line and exit 1: the runner crashed.
 - `"utterance": null` is a stop where VoiceOver said nothing. Name its `index`.

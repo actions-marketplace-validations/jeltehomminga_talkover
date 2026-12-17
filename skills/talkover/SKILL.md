@@ -22,6 +22,7 @@ Take the first that works, and call it `talkover` below:
 1. `talkover` on the PATH: `command -v talkover`. The TalkOver plugin for Claude Code puts it there.
 2. `bin/talkover` in a clone of TalkOver that the user names.
 3. In Claude Code, when this skill came with the TalkOver plugin, the plugin folder is a copy of TalkOver: `"${CLAUDE_PLUGIN_ROOT}/bin/talkover"`.
+4. `npx talkover`, when Node 20 or later is there: npm runs the package `talkover` without a clone. It downloads TalkOver the first time, so ask the user first.
 
 If none works, ask the user where their clone is, or whether to clone https://github.com/jeltehomminga/talkover. Install nothing else.
 
@@ -29,7 +30,7 @@ If none works, ask the user where their clone is, or whether to clone https://gi
 
 ## Before a walk
 
-1. Run `talkover doctor --udid <udid>`. It checks the Mac, Xcode and the iOS runtime (27.2 or later), the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 1: tell the user each `fix`, and do not change their Xcode or simulators yourself. Without `--udid`, doctor lists the booted simulators with iOS 27.2 or later. `xcrun simctl list devices booted` shows the UDIDs too.
+1. Run `talkover doctor --udid <udid>`. It checks the Mac, Xcode and the iOS runtime (27.2 or later), the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 2: tell the user each `fix`, and do not change their Xcode or simulators yourself. Without `--udid`, doctor lists the booted simulators with iOS 27.2 or later. `xcrun simctl list devices booted` shows the UDIDs too.
 2. The app must be running, on the screen to read. TalkOver does not start it. `xcrun simctl launch <udid> <bundle-id>` starts an app that is installed.
 3. A walk starts on the screen as it is, scrolled as it is. To walk from the top, ask the user first, because the app loses its state; then `xcrun simctl terminate <udid> <bundle-id>`, and launch it again.
 4. VoiceOver speaks aloud on the Mac during a walk. Tell the user before you start one.
@@ -48,7 +49,7 @@ echo "exit $?"
 - `--pictures <folder>` keeps a screenshot after each move, named in the line's `picture` field, and `before.png`.
 - `--pause <seconds>` waits after each stop, so that a person hears VoiceOver to the end. The text is the same without it.
 - A walk of 12 moves takes about a minute. A stop where VoiceOver says nothing takes about 9 seconds. The first run also builds the runner, for some seconds; stderr then says `Building the runner first.` When the shell call times out, the walk stops and ends with `error`.
-- Exit 0: the walk ran to its end, also at a limit. Exit 1: it could not run, broke off or was stopped; stderr says why. Exit 128 plus a number: a signal ended it before the runner started.
+- Exit 0: the walk ran to its end, also at a limit. Exit 1: it could not run, broke off or was stopped; stderr says why. Exit 2: the Mac or the simulator is not ready, such as Xcode or iOS older than 27.2, a simulator that is not booted, or no `--udid` with none or several booted; stderr says what to fix. Exit 128 plus a number: a signal ended it before the runner started.
 
 ## Read the lines
 

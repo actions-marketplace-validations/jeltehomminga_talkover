@@ -1,7 +1,8 @@
 # Checks every push to main and every pull request: the runner builds with Xcode 27.2, ios/test-run.sh and
-# tests/action-test.sh pass, and the docs site builds and passes its checks. On a pull request, every commit
-# must be signed off. The walk job runs only when started by hand (workflow_dispatch): a real walk of Settings
-# with VoiceOver in a simulator, through this repo's own action, kept as an artifact.
+# tests/action-test.sh pass, the npm package builds, passes its tests and packs (the job "npm package"), and
+# the docs site builds and passes its checks. On a pull request, every commit must be signed off. The walk job
+# runs only when started by hand (workflow_dispatch): a real walk of Settings with VoiceOver in a simulator,
+# through this repo's own action, kept as an artifact.
 # Each action is pinned to a full commit SHA, with its version in the comment.
 name: CI
 
@@ -48,6 +49,25 @@ jobs:
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build
       - run: bash ios/test-run.sh
       - run: bash tests/action-test.sh
+
+  npm:
+    name: npm package
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # The same Mac as the runner job: the tests start zsh scripts, and the package is for macOS only ("os").
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm pack --dry-run
 
   signoff:
     name: Every commit signed off

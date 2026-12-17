@@ -1,0 +1,71 @@
+{
+  "name": "talkover",
+  "version": "0.7.0",
+  "description": "Drives real VoiceOver in the iOS Simulator and prints what it says, as JSON lines. For React Native, Expo and native iOS apps.",
+  "keywords": [
+    "voiceover",
+    "accessibility",
+    "a11y",
+    "screen-reader",
+    "ios",
+    "simulator",
+    "react-native",
+    "expo",
+    "testing"
+  ],
+  "homepage": "https://jeltehomminga.github.io/talkover/",
+  "bugs": {
+    "url": "https://github.com/jeltehomminga/talkover/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeltehomminga/talkover.git"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "os": [
+    "darwin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "talkover": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "files": [
+    "dist",
+    "bin/talkover",
+    "lib/diff.zsh",
+    "ios/run.sh",
+    "ios/TalkOverRunner",
+    "ios/TalkOver.xcodeproj/project.pbxproj",
+    "ios/TalkOver.xcodeproj/xcshareddata",
+    "schema",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc && tsc -p tsconfig.cjs.json && echo '{\"type\": \"commonjs\"}' > dist/cjs/package.json",
+    "test": "node --test 'test/*.test.ts'",
+    "test:e2e": "node --test test/walk.e2e.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

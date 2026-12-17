@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
+# The fake xcrun of the tests: only simctl list runtimes -j, with one runtime of iOS $FAKE_IOS.
+printf '{"runtimes":[{"platform":"iOS","version":"%s","isAvailable":true}]}\n' "${FAKE_IOS:-27.2}"

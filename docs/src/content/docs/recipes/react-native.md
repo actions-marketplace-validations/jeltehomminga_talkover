@@ -59,13 +59,15 @@ xcrun simctl listapps "$UDID" | grep CFBundleIdentifier
 
 ## Walk the screen
 
-From a clone of TalkOver, as in the [quick start](/talkover/quick-start/):
+In the app's folder, with npm, which fetches TalkOver the first time:
 
 ```sh
-ios/run.sh walk --udid "$UDID" --bundle-id com.example.basket | tee walk.jsonl
+npx talkover walk --udid "$UDID" --bundle-id com.example.basket --out walk.jsonl
 ```
 
-VoiceOver comes on, moves forward from element to element, and is off again at the end. Every place where it stops is one JSON line, kept in `walk.jsonl`. The [JSON output page](/talkover/json-output/) explains every field.
+With only one booted simulator, `--udid` can go. Without npm, from an install or a clone, as in the [quick start](/talkover/quick-start/), `talkover walk` and `ios/run.sh walk` take the same options.
+
+VoiceOver comes on, moves forward from element to element, and is off again at the end. Every place where it stops is one JSON line, written into `walk.jsonl`. The [JSON output page](/talkover/json-output/) explains every field.
 
 ## From props to speech
 
@@ -119,3 +121,18 @@ For the walk of Apple's Settings app, it prints:
 ```
 
 Find your labels in the list, each with its role word after it. A stop that prints `null` is a place where VoiceOver said nothing.
+
+## In a Jest test
+
+The npm package has a [JavaScript API](/talkover/javascript-api/) too, and the app's own Jest setup loads it as it is, with no flag: for instance `jest-expo`, the preset of an Expo app. Add it with `npm install --save-dev talkover`, and write a test:
+
+```js
+import { walkAll } from 'talkover';
+
+test('the basket names what goes', async () => {
+  const stops = await walkAll({ bundleId: 'com.example.basket', udid: process.env.UDID, maxSteps: 12 });
+  expect(stops.map((stop) => stop.utterance)).toContain('Remove milk Button');
+}, 120_000);
+```
+
+Start the app on the right screen before the test, as above. A walk takes up to a minute, and VoiceOver speaks aloud. TalkOver's repo has a plain Jest example in `examples/jest/`, which walks Settings.
