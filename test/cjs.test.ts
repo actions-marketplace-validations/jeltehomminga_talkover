@@ -14,9 +14,10 @@ Object.assign(process.env, env);
 const require = createRequire(import.meta.url);
 const { walk, walkAll } = require(join(pkg, 'dist', 'cjs', 'index.js')) as typeof import('../src/index.ts');
 
-test('the package name: import gives the ES module build, require the CommonJS one, with walk and walkAll', () => {
+test('the package name: import gives the ES module build, require the CommonJS one, and package.json', () => {
   assert.equal(import.meta.resolve('talkover'), pathToFileURL(join(repo, 'dist', 'index.js')).href);
   assert.equal(require.resolve('talkover'), join(repo, 'dist', 'cjs', 'index.js'));
+  assert.equal(require.resolve('talkover/package.json'), join(repo, 'package.json'));
   assert.equal(typeof walk, 'function');
   assert.equal(typeof walkAll, 'function');
 });
