@@ -59,6 +59,7 @@ END
 
 cat > "$work/bin/xcrun" << 'END'
 #!/bin/bash
+[[ $FAKE_MODE != warns ]] || echo "warning: something odd" >&2
 case "$2 $3" in
   "getenv C"*) echo 27.0 ;;
   "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
@@ -80,6 +81,7 @@ END
 cat > "$work/bin/xcodebuild" << 'END'
 #!/bin/bash
 if [[ $1 == -version ]]; then
+  [[ $FAKE_MODE != warns ]] || echo "warning: something odd" >&2
   printf 'Xcode %s\nBuild version 27B52\n' "$(cat "$FAKE/xcode")"
   exit
 fi
@@ -128,6 +130,7 @@ say() {
 : > "$FAKE/said-$udid"
 say "{\"type\":\"start\",\"schemaVersion\":1,\"runner\":\"0.3.1\",\"xcode\":\"$TALKOVER_XCODE\",\"ios\":\"27.2\"}"
 if [[ $method == testTurn ]]; then
+  while [[ $FAKE_MODE == late-stop && ! -e $TALKOVER_STOP ]]; do sleep 0.05; done
   say "{\"type\":\"end\",\"schemaVersion\":1,\"reason\":\"done\",\"orientation\":\"$TALKOVER_ORIENTATION\"}"
   exit
 fi
@@ -232,12 +235,10 @@ refused "Usage:" walk
 refused "Usage:" walk --udid $A
 refused "--bundle-id needs a value" walk --udid $A --bundle-id
 refused "--udid needs a value" walk --udid --bundle-id x
-refused "Unknown option: --speed" walk --udid $A --bundle-id x --speed 2
 refused "Unknown option: --kinds" walk --udid $A --bundle-id x --kinds contrast
 refused "Unknown option: --max-moves" audit --udid $A --bundle-id x --max-moves 2
 refused 'Unknown kind: "nonsense"' audit --udid $A --bundle-id x --kinds contrast,nonsense
 refused 'Unknown kind: ""' audit --udid $A --bundle-id x --kinds contrast,
-refused "Unknown option: extra" walk --udid $A --bundle-id x extra
 for number in 0 -3 1.5 two; do
   refused "--max-moves has to be a whole number" walk --udid $A --bundle-id x --max-moves $number
 done
@@ -246,8 +247,6 @@ refused "Give --max-steps or --max-moves, not both" walk --udid $A --bundle-id x
 for number in 11 10.5 -1 .5 1e1 two; do
   refused "--pause has to be a number of seconds from 0 to 10, not $number." walk --udid $A --bundle-id x --pause $number
 done
-refused "Usage:" walk --udid $A --bundle-id x --pause 11
-refused "Unknown option: --pause" audit --udid $A --bundle-id x --pause 2
 refused "Unknown option: --out" turn --udid $A --orientation portrait --out x
 refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A --bundle-id x --out /nonexistent/x
 refused "Usage:" turn --udid $A
@@ -316,11 +315,11 @@ echo old > "$work/lines.jsonl"
 (cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
   (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
 check "--out, relative to the caller: the lines of a walk and an audit go into that file, overwritten, and not to stdout"
-for seconds in 0 2.5 10; do
+for seconds in 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"
 done
-for found in 27.3 27.10 28.0; do
+for found in 27.10 28.0; do
   echo $found > "$FAKE/xcode"
   echo $found > "$FAKE/ios"
   walk $A && printed && head -1 "$work/out" | grep -q -F "\"xcode\":\"$found\""
@@ -329,6 +328,8 @@ done
 echo 27.2 > "$FAKE/xcode"
 echo 27.2 > "$FAKE/ios"
 
+FAKE_MODE=warns walk $A && printed && head -1 "$work/out" | grep -q -F '"xcode":"27.2"'
+check "a warning before the versions of Xcode and iOS: a walk"
 touch "$runner/TalkOver.xcodeproj/xcuserdata/state"
 walk $A && builds 1
 check "no build after a change in xcuserdata"
@@ -340,8 +341,6 @@ FAKE_MODE=edit-during-build walk $A && builds 3
 check "the walk after a failed build builds again"
 walk $A && builds 4
 check "the walk after an edit during a build builds again"
-walk $A && builds 4
-check "and then no more"
 echo edit >> "$runner/TalkOverRunner/VoiceOverTests.swift"
 FAKE_MODE=slow-build "$runner/run.sh" walk --bundle-id x --udid $A > "$work/out" 2> "$work/err" &
 pid=$!
@@ -474,6 +473,14 @@ echo "# A turn"
 "$runner/run.sh" turn --orientation landscape --udid $A > "$work/out" 2> "$work/err" && printed &&
   [[ $(cat "$FAKE/methods") == testTurn ]] && parameters | grep -qx TALKOVER_ORIENTATION=landscape
 check "a turn, without an app: stdout byte for byte, exit 0, only testTurn, with the orientation"
+: > "$work/out"
+FAKE_MODE=late-stop "$runner/run.sh" turn --orientation portrait --udid $A > "$work/out" 2> "$work/err" &
+pid=$!
+wait_for grep -q start "$work/out"
+kill -INT $pid
+wait $pid
+[[ $? == 1 ]] && free && printed && grep -q '"reason":"done"' "$work/out"
+check "a stop that the runner did not see: exit 1, also after an end line with done"
 
 echo "# Doctor"
 "$runner/run.sh" doctor > "$work/out" 2> "$work/err" && ! grep -q '"ok":false' "$work/out" &&

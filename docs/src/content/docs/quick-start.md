@@ -3,7 +3,7 @@ title: Quick start
 description: Walk Apple's Settings app with VoiceOver in three lines, and read what it said.
 ---
 
-You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. Nothing else: TalkOver uses only what comes with macOS and Xcode. The tools it needs, `zsh`, `jq`, `lockf` and `perl`, come with macOS. Only npm's `talkover` needs Node, 20 or later.
+You need a Mac with Xcode 27.2 or later and a booted iPhone simulator with iOS 27.2 or later. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. Nothing else: TalkOver uses only what comes with macOS and Xcode. The tools it needs, `zsh`, `jq`, `lockf` and `perl`, come with macOS. Only npm's `talkover` needs Node, 24 or later.
 
 ## Install
 
@@ -48,7 +48,7 @@ talkover walk --udid "$UDID" --bundle-id com.apple.Preferences --max-steps 12
 
 With npm, the third line is `npx talkover walk …`. The first line takes the first booted simulator. With more than one booted simulator, set `UDID` to the one with iOS 27.2 or later. Without `--udid`, `talkover` walks the one booted simulator with iOS 27.2 or later, and with none or several it says so and exits 2. The second line opens Settings on it. The third walks Settings with VoiceOver: twelve moves forward, from the first element. The walk takes about a minute; [how long a walk takes](/talkover/faq/#how-long-does-a-walk-take) says where the time goes.
 
-The first run builds TalkOver's runner, which takes 5 to 8 seconds: in a clone in `ios/build`, with npm in `~/Library/Caches/talkover`, in another install in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each installed version. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
+The first run builds TalkOver's runner, which takes 5 to 10 seconds: in a clone in `ios/build`, with npm in `~/Library/Caches/talkover`, in another install in a folder under `$(getconf DARWIN_USER_CACHE_DIR)talkover`, one for each installed version. Then you hear VoiceOver on your Mac, and you see its ring move in the simulator. VoiceOver is off again when the walk ends.
 
 With the Mac's sound muted you hear nothing, and the walk gives the same text: a walk of Settings with the sound muted gave the same 13 texts, word for word.
 
