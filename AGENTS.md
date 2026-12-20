@@ -18,7 +18,7 @@ bin/talkover               the command; hands diff to lib/diff.zsh, the rest to 
 lib/diff.zsh               talkover diff: compares two walks, with zsh and jq only, nothing of iOS
 action.yml                 the GitHub Action, which walks and compares; its steps are lib/action.sh
 lib/action.sh              the steps of the action: doctor, the walk, talkover diff, the job summary (bash)
-ios/run.sh                 walk, audit, tree, turn, doctor and --help (zsh)
+ios/run.sh                 walk, audit, tree, turn, doctor, --help and --version (zsh)
 ios/test-run.sh            the checks, with fakes of xcodebuild, xcrun and the others (bash)
 ios/tests/main.swift       the checks of the ring, the end of a walk and the lines
 tests/diff/                the lines test-run.sh expects of diff, also checked by check:schema
@@ -48,7 +48,7 @@ RELEASING.md               the steps of a release, in order
 
 - `run.sh` stays the one engine. The npm package only checks the Mac, sets `TALKOVER_BUILD_DIR` and starts `bin/talkover`; a new option goes into `run.sh`. The package has no runtime dependency and no install script.
 - `run.sh` is zsh on purpose: bash cannot trap a signal that was ignored at its start. Use only what macOS ships (zsh, bash 3.2, jq, lockf, perl). Add no dependencies.
-- stdout carries only JSON lines, except the text of `--help`; every message goes to stderr.
+- stdout carries only JSON lines, except the text of `--help` and `--version`; every message goes to stderr.
 - Every line starts with `type`, then `schemaVersion`, then its fields in the order of `json-output.md`. Raise `schemaVersion` when a field is renamed or removed, or changes its type or meaning; a new field does not raise it.
 - A change to the lines also changes `docs/src/content/docs/json-output.md`, and `schema/walk.schema.json` for a walk's lines or `schema/diff.schema.json` for those of `diff`. A change to what a command prints also goes into the docs and under `[Unreleased]` in `CHANGELOG.md`.
 - Xcode 27.2 or later and iOS 27.2 or later, compared as numbers (27.10 is later than 27.9); a later major version passes too. The oldest is one variable at the top of `ios/run.sh`; the npm package reads it from there. Tried on Xcode 27.2 and 27.3, with iOS 27.2; iOS 27.3 not yet. The recorded walks in `examples/` and `docs/src/data/` ran on 27.2: keep them as they were recorded.
