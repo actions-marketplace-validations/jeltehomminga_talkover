@@ -16,7 +16,7 @@ struct Walk {
     let seconds: Double
     /// `nil` when the screen does not show it.
     var moved: Bool?
-    let ring: Ring?
+    var ring: Ring?
   }
 
   private let run: Run
@@ -56,8 +56,20 @@ struct Walk {
     try write(first, on: screen, index: index)
     try pauseAfterLine()
     var standstill = Standstill(heard: first.text)
+    var place = first.ring
     for _ in 0..<maxMoves {
-      let move = try next(run.voiceOver.moveForward, after: standstill, on: screen)
+      var move = try next(run.voiceOver.moveForward, after: standstill, on: screen)
+      // On a busy machine VoiceOver's ring can come seconds after its words. If something else changed too, a list can
+      // also have scrolled by exactly one row: then only after a slow move. One mostly takes 0.5 to 1 second.
+      let limit = Date(timeIntervalSinceNow: 5)
+      while move.ring != nil, move.ring == place, move.text != standstill.heard,
+        move.moved == false || move.seconds > 1.5, Date() < limit
+      {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+        try run.check()
+        (move.moved, move.ring) = try screen.look(sameWords: false, again: true)
+      }
+      place = move.ring
       standstill.add(move.text, moved: move.moved)
       if move.moved == false {
         try write(move, on: screen)
@@ -77,7 +89,7 @@ struct Walk {
   /// moves back give the plain text.
   private func moveToFirst(appName: String, on screen: Screen) throws -> Move {
     let limit = 200
-    let landing = try move(run.voiceOver.currentSpeech, on: screen).text?.replacingOccurrences(of: "\(appName) ", with: "")
+    let landing = try move(firstSpeech, on: screen).text?.replacingOccurrences(of: "\(appName) ", with: "")
     var standstill = Standstill(heard: landing)
     for _ in 0..<limit {
       let move = try next(run.voiceOver.moveBackward, after: standstill, on: screen)
@@ -85,6 +97,21 @@ struct Walk {
       if standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) != nil { return move }
     }
     throw Failure("VoiceOver did not reach the first element in \(limit) moves.")
+  }
+
+  /// On a new simulator VoiceOver can take minutes to load. Until then it says nothing, and a move fails.
+  private func firstSpeech() throws -> XCUIVoiceOverService.Output {
+    do { return try run.voiceOver.currentSpeech() } catch XCUIVoiceOverService.Error.noSpeech {}
+    let limit = Date(timeIntervalSinceNow: 300)
+    while true {
+      do {
+        return try run.voiceOver.moveBackward()
+      } catch where Date() < limit {
+        if case XCUIVoiceOverService.Error.noSpeech = error { throw error }
+        try run.check()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+      }
+    }
   }
 
   /// In tenths of a second, so that a stop still ends the walk at once. Not part of a line's `seconds`.
@@ -103,12 +130,14 @@ struct Walk {
     if standstill.stays > 0 || standstill.repeats > 0 { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5)) }
     try run.check()
     try run.checkFront()
-    var move = try move(direction, on: screen)
+    var move = try move(direction, on: screen, heard: standstill.heard)
     move.moved = standstill.checked(move.moved, text: move.text, ring: move.ring)
     return move
   }
 
-  private func move(_ call: () throws -> XCUIVoiceOverService.Output, on screen: Screen) throws -> Move {
+  private func move(
+    _ call: () throws -> XCUIVoiceOverService.Output, on screen: Screen, heard: String? = nil
+  ) throws -> Move {
     let start = ContinuousClock.now
     var text: String?
     do {
@@ -117,7 +146,7 @@ struct Walk {
       text = nil
     }
     let seconds = (ContinuousClock.now - start) / .seconds(1)
-    let (moved, ring) = try screen.look()
+    let (moved, ring) = try screen.look(sameWords: text != nil && text == heard)
     return Move(text: text, seconds: seconds, moved: moved, ring: ring)
   }
 

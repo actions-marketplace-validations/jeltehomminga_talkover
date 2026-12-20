@@ -9,6 +9,8 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The option `onEnd` of `walk()` and `walkAll()`, which gets the `end` line of the walk and so says why it ended, and its type `End`.
+- `talkover --version` in every install, also from Homebrew, `install.sh` and a clone. Only npm's command had it.
+- `talkover diff --words`, and the input `words-only` of the GitHub Action: they compare only what VoiceOver said, and not `moved`, which can differ after a scroll.
 
 ### Changed
 
@@ -19,7 +21,11 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 - A run that was stopped, or whose lines could not all be written, always exits 1, also when the `end` line says `done`. `talkover diff` exits 2 when its lines cannot be written.
 - A warning that `xcodebuild` or `simctl` prints before the version of Xcode or iOS no longer makes `run.sh` and `doctor` refuse that version.
 - A label with a line separator (U+2028 or U+2029) no longer breaks `walk()` on Node 24 and later.
+- `talkover diff` escapes a line separator in a label (U+2028 or U+2029), as a walk does.
 - npm's `talkover` keeps a `TALKOVER_BUILD_DIR` that the caller set.
+- `ring` no longer stays `null` while VoiceOver stays on an element whose first picture left the ring in doubt. Such a walk could end with `repeat` in place of `stayed`.
+- On a new simulator, such as one in CI, a walk no longer ends with `Failed to send moveBackward command`. It waits until VoiceOver has loaded, for at most 5 minutes.
+- On a busy machine, such as a CI runner, a stop no longer comes out as `stay`, or with the ring of the stop before, because VoiceOver's ring came later than its words. The runner looks again for at most 5 seconds.
 
 ## [0.8.0] - 2026-12-17
 
