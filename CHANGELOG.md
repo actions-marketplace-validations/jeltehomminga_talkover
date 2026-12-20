@@ -6,15 +6,37 @@ The form follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-20
+
+### Changed
+
+- In a terminal, `doctor` prints a list of its checks for a person. Into a file or a pipe it prints the same JSON lines as before.
+
+### Fixed
+
+- The Agent Skill links to the docs site and to the JSON Schema on GitHub. It named files of a clone, which npm and Homebrew users do not have.
+
+## [0.9.1] - 2026-12-20
+
+### Fixed
+
+- The list of a walk in a terminal also shows new words that VoiceOver said in the same place, and marks a text that may be cut off. The JSON lines had both already.
+
+## [0.9.0] - 2026-12-20
+
 ### Added
 
 - The option `onEnd` of `walk()` and `walkAll()`, which gets the `end` line of the walk and so says why it ended, and its type `End`.
 - `talkover --version` in every install, also from Homebrew, `install.sh` and a clone. Only npm's command had it.
 - `talkover diff --words`, and the input `words-only` of the GitHub Action: they compare only what VoiceOver said, and not `moved`, which can differ after a scroll.
+- `walk`, `audit` and `tree` without `--bundle-id`, and `walk()` and `walkAll()` without `bundleId`: TalkOver takes the app in front, and names it on stderr and in the `start` line. With none or several in front it exits 2.
 
 ### Changed
 
+- In a terminal, `walk` prints a numbered list of what VoiceOver said. Into a file or a pipe, and with `--out`, it prints the same JSON lines as before.
 - The npm package needs Node 24 or later; it was 20.
+- The examples of `--help` and most of the docs leave out `--udid` and `--bundle-id`.
+- CI publishes the npm package, and only from a commit that passed the checks. So npm shows its provenance.
 
 ### Fixed
 
@@ -100,6 +122,9 @@ The first version on its own, taken out of an earlier project without its histor
 - `ios/test-run.sh`: the checks without a simulator.
 - The Apache License 2.0.
 
-[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/jeltehomminga/talkover/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jeltehomminga/talkover/compare/v0.9.1...v0.10.0
+[0.9.1]: https://github.com/jeltehomminga/talkover/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/jeltehomminga/talkover/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jeltehomminga/talkover/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jeltehomminga/talkover/releases/tag/v0.7.0

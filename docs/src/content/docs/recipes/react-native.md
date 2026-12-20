@@ -7,67 +7,35 @@ This recipe takes you from a React Native app in the iOS Simulator to the words 
 
 ## Start the app
 
-TalkOver needs Xcode 27.2 or later and a booted simulator with iOS 27.2 or later. List the booted simulators:
+You need Xcode 27.2 or later and a simulator with iOS 27.2 or later.
+
+Build the app and start it. Both commands take the booted simulator. With Expo:
 
 ```sh
-xcrun simctl list devices booted
-```
-
-Keep the UDID of yours, the long code in brackets, in a variable:
-
-```sh
-export UDID=<udid>
-```
-
-None booted yet? `xcrun simctl list devices available` lists them all, `xcrun simctl boot <udid>` starts one, and `open -a Simulator` shows it.
-
-Build the app and start it on that simulator. With Expo:
-
-```sh
-npx expo run:ios --device "$UDID"
+npx expo run:ios
 ```
 
 With the React Native CLI:
 
 ```sh
-npx react-native run-ios --udid "$UDID"
+npx react-native run-ios
 ```
 
 A Release build has no development warnings on the screen, so VoiceOver reads only your app: add `--configuration Release` for Expo, or `--mode Release` for the React Native CLI.
 
-Then go to the screen you want to hear. TalkOver brings the app to the front and does not restart it, so the app stays on that screen.
-
-## Find the bundle id
-
-With Expo, it is `ios.bundleIdentifier` in `app.json`:
-
-```json
-{
-  "expo": {
-    "ios": {
-      "bundleIdentifier": "com.example.basket"
-    }
-  }
-}
-```
-
-With the React Native CLI, it is the bundle identifier of the app's target in the Xcode project in `ios/`. To see the bundle id of every app on the simulator:
-
-```sh
-xcrun simctl listapps "$UDID" | grep CFBundleIdentifier
-```
+Then go to the screen you want to hear. TalkOver walks the app in front and does not restart it, so the app stays on that screen.
 
 ## Walk the screen
 
 In the app's folder, with npm, which fetches TalkOver the first time:
 
 ```sh
-npx talkover walk --udid "$UDID" --bundle-id com.example.basket --out walk.jsonl
+npx talkover walk
 ```
 
-With only one booted simulator, `--udid` can go. Without npm, as in the [quick start](/talkover/quick-start/), `talkover walk` from an install and `bin/talkover walk` from a clone take the same options.
+TalkOver finds the booted simulator by itself. Is more than one booted? Then [say which one](/talkover/quick-start/#more-than-one-simulator). Without npm, as in the [quick start](/talkover/quick-start/), `talkover walk` from an install and `bin/talkover walk` from a clone take the same options.
 
-VoiceOver comes on, moves forward from element to element, and is off again at the end. Every place where it stops is one JSON line, written into `walk.jsonl`. The [JSON output page](/talkover/json-output/) explains every field.
+VoiceOver comes on, moves forward from element to element, and is off again at the end. The terminal shows what it said at every stop.
 
 ## From props to speech
 
@@ -96,31 +64,17 @@ The label comes first, then the role word. That is how VoiceOver spoke in Settin
 
 ## Read what VoiceOver said
 
-List every stop with its number and its words:
-
-```sh
-jq -r 'select(.type == "step") | "\(.index)  \(.utterance)"' walk.jsonl
-```
-
-For the walk of Apple's Settings app, it prints:
+For Apple's Settings app, the list begins like this:
 
 ```text
-1  Settings Heading
-2  Apple Account , Sign in to access your iCloud data, the App Stor
-3  General Button
-4  Accessibility Button
-5  Action Button Button
-6  Appearance Button
-7  Camera Button
-8  Home Screen & App Library Button
-9  Search Button
-10  Siri Button
-11  StandBy Button
-12  Screen Time Button
-13  Passcode Button
+1. Settings Heading
+2. Apple Account , Sign in to access your iCloud data, the App Stor (may be cut off)
+3. General Button
+4. Accessibility Button
+5. Action Button Button
 ```
 
-Find your labels in the list, each with its role word after it. A stop that prints `null` is a place where VoiceOver said nothing.
+Find your labels in the list, each with its role word after it. `(no speech)` is a stop where VoiceOver said nothing. For a script, [write JSON lines](/talkover/quick-start/#json-lines-for-scripts).
 
 ## In a Jest test
 
@@ -130,9 +84,11 @@ The npm package has a [JavaScript API](/talkover/javascript-api/) too, and the a
 import { walkAll } from 'talkover';
 
 test('the basket names what goes', async () => {
-  const stops = await walkAll({ bundleId: 'com.example.basket', udid: process.env.UDID, maxSteps: 12 });
+  const stops = await walkAll({ bundleId: 'com.example.basket', maxSteps: 12 });
   expect(stops.map((stop) => stop.utterance)).toContain('Remove milk Button');
 }, 120_000);
 ```
+
+`bundleId` makes sure that the test walks your app and no other. With Expo, it is `ios.bundleIdentifier` in `app.json`; with the React Native CLI, the bundle identifier of the target in the Xcode project in `ios/`.
 
 Start the app on the right screen before the test, as above. A walk takes up to a minute, and VoiceOver speaks aloud. TalkOver's repo has a plain Jest example in `examples/jest/`, which walks Settings. With more than one test file, or to stop a walk that takes too long, read [the part on Jest](/talkover/javascript-api/#in-jest) first.

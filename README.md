@@ -41,11 +41,12 @@ With Node 24 or later, walk Apple's Settings app on a booted iPhone simulator, w
 
 ```sh
 xcrun simctl launch booted com.apple.Preferences
-npx talkover walk --bundle-id com.apple.Preferences \
-  --max-steps 12 --pictures "$TMPDIR/settings-walk"
+npx talkover walk
 ```
 
-Without `--udid`, TalkOver walks the one booted simulator with iOS 27.2 or later. The first walk builds TalkOver's runner, in 5 to 10 seconds.
+In the terminal you read what VoiceOver says: `1. Settings Heading`, `2. Apple Account …`, `3. General Button`.
+
+TalkOver walks the app in front, so for your own app, open it and leave out the first line. It finds the booted simulator by itself. Is more than one booted? Then [say which one](https://jeltehomminga.github.io/talkover/quick-start/#more-than-one-simulator). The first walk builds TalkOver's runner, in 5 to 10 seconds.
 
 Or install with [Homebrew](https://brew.sh), and leave out `npx`:
 
@@ -62,7 +63,7 @@ Other ways to install and every command are on the [Quick start page](https://je
 
 ## What you get
 
-One JSON line per stop on stdout, between a `start` and an `end` line, and with `--pictures` a screenshot of each stop. Stop 4 of the walk above, here over several lines:
+In a terminal, the words of every stop. Into a file or a pipe, one JSON line per stop, between a `start` and an `end` line, and with `--pictures` a screenshot of each stop. Stop 4 of the walk above, here over several lines:
 
 ```json
 {
@@ -90,7 +91,7 @@ Every line and field: [JSON output](https://jeltehomminga.github.io/talkover/jso
 ```js
 import { walkAll } from 'talkover';
 
-const stops = await walkAll({ bundleId: 'com.apple.Preferences', maxSteps: 12 });
+const stops = await walkAll({ maxSteps: 12 });
 console.log(stops.map((stop) => stop.utterance));
 ```
 

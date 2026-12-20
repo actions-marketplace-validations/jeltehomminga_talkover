@@ -60,16 +60,30 @@ END
 cat > "$work/bin/xcrun" << 'END'
 #!/bin/bash
 [[ $FAKE_MODE != warns ]] || echo "warning: something odd" >&2
-case "$2 $3" in
+case "$2 $3${4:+ $4}" in
   "getenv C"*) echo 27.0 ;;
   "getenv D"*) echo "Unable to lookup in current state: Shutdown" >&2; exit 149 ;;
   "getenv "*) cat "$FAKE/ios" ;;
+  "listapps "*) echo '{"com.example.app": {}, "com.example.behind": {}}' ;;
+  "spawn "*" launchctl") # the app, a service that simctl does not list, an app behind, and one that ended
+    printf '%s\t0\tUIKitApplication:%s[6568][rb-legacy]\n' 47 com.example.app 47 com.example.service 4 com.example.behind - com.example.ended ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
   "list runtimes") echo "iOS $(cat "$FAKE/ios") (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
-  "list devices")
+  "list devices"*)
     printf '%s\n' "== Devices ==" "-- iOS 27.0 --" "    iPhone (CCCCCCCC-0000-0000-0000-00000000000C) (Booted) " "-- iOS $(cat "$FAKE/ios") --"
     [[ $FAKE_MODE == none-booted ]] || echo "    iPhone (AAAAAAAA-0000-0000-0000-00000000000A) (Booted) "
     [[ $FAKE_MODE != two-booted ]] || echo "    iPhone (BBBBBBBB-0000-0000-0000-00000000000B) (Booted) " ;;
+esac
+END
+
+cat > "$work/bin/ps" << 'END'
+#!/bin/bash
+[[ $2 == pri= ]] || exec /bin/ps "$@"
+case $FAKE_MODE in # the fake launchctl gives the priority as the pid
+  home) echo 4 ;;
+  two-in-front) echo 47 ;;
+  switching) [[ $4 == 47 || ! -e $FAKE/switched ]] && echo 47 || echo 4; [[ $4 == 47 ]] || touch "$FAKE/switched" ;;
+  *) echo "$4" ;;
 esac
 END
 
@@ -161,6 +175,12 @@ for ((step = 1; step <= FAKE_STEPS; step++)); do
   say "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
   [[ $FAKE_MODE != crash* ]] || exit 65
 done
+if [[ $FAKE_MODE == stays ]]; then
+  for words in new new "new again"; do
+    sleep 0.2 # each in a batch of its own
+    say "{\"type\":\"stay\",\"schemaVersion\":1,\"utterance\":\"$words\",\"possiblyTruncated\":true}"
+  done
+fi
 [[ $FAKE_MODE != error ]] || end='"reason":"error","message":"The app \"x\" is not running."'
 if [[ $FAKE_MODE == incomplete ]]; then
   say '{"type":"error","schemaVersion":1,"kind":"dynamicType","message":"no such thing"}'
@@ -231,8 +251,6 @@ unready() { # the same, with exit 2: this Mac or the simulator is not ready
 }
 refused "Usage:"
 refused "Usage:" run
-refused "Usage:" walk
-refused "Usage:" walk --udid $A
 refused "--bundle-id needs a value" walk --udid $A --bundle-id
 refused "--udid needs a value" walk --udid --bundle-id x
 refused "Unknown option: --kinds" walk --udid $A --bundle-id x --kinds contrast
@@ -254,6 +272,8 @@ refused "--orientation has to be portrait or landscape, not upside-down" turn --
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
 FAKE_MODE=none-booted unready "No simulator with iOS 27.2 or later is booted." walk --bundle-id x
 FAKE_MODE=two-booted unready "Give --udid: 2 simulators with iOS 27.2 or later are booted: $A (iOS 27.2), $B (iOS 27.2)." walk --bundle-id x
+FAKE_MODE=home unready "No app is in front on the simulator. Open your app on the right screen, or give --bundle-id." walk
+FAKE_MODE=two-in-front unready "Give --bundle-id: 2 apps are in front: com.example.app, com.example.behind." walk
 unready "not booted or does not exist" walk --udid $D --bundle-id x
 unready "$C has iOS 27.0" walk --udid $C --bundle-id x
 for found in 27.1 26.5; do
@@ -268,9 +288,9 @@ said "On 27.0 VoiceOver breaks after it was turned off and on, which every walk 
 check "a refusal of a version says why"
 for asked in "$runner/run.sh help" "$runner/run.sh -h" "talkover --help"; do
   $asked > "$work/out" 2> "$work/err"
-  [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]* --udid' "$work/out") == 3 &&
+  [[ $? == 0 && ! -s $work/err && $(grep -c '^  /.*/run\.sh [a-z]' "$work/out") == 3 &&
     $(grep -c -E '^  (0|1|2|128\+n) ' "$work/out") == 4 ]] && grep -q "^Usage:" "$work/out" &&
-    grep -q -F -- 'doctor --udid "$UDID"' "$work/out" && grep -q "/bin/talkover diff --help$" "$work/out"
+    grep -q -F -- '"$TMPDIR/walk"' "$work/out" && grep -q "/bin/talkover diff --help$" "$work/out"
   check "${asked##*/}: the usage, three examples, where diff is and the exit codes on stdout, exit 0"
 done
 refused "run.sh --help gives examples and the exit codes"
@@ -313,6 +333,13 @@ check "--max-steps: handed over as the most moves"
 "$runner/run.sh" walk --bundle-id com.example.app > "$work/out" 2> "$work/err" && printed &&
   said "No --udid: using $A (iOS 27.2), the one booted simulator with iOS 27.2 or later."
 check "a walk without --udid: the one booted simulator with iOS 27.2 or later, named on stderr"
+FAKE_MODE=switching "$runner/run.sh" walk > "$work/out" 2> "$work/err" && printed && parameters | grep -qx TALKOVER_BUNDLE_ID=com.example.app &&
+  said "No --bundle-id: using com.example.app, the app in front."
+check "a walk without --bundle-id: the app in front, also right after another app was, named on stderr"
+FAKE_MODE=stays /usr/bin/script -q /dev/null "$runner/run.sh" walk --udid $A < /dev/null 2> "$work/err" | tr -d '\r' > "$work/out"
+[[ $(grep -c '[123]\. é é "a"   50% 0*$' "$work/out") == 3 ]] && grep -qx "The walk ended: stayed, after 3 steps." "$work/out" && ! grep -q '"type"' "$work/out" &&
+  [[ $(grep "In the same place" "$work/out") == $'   In the same place: new (may be cut off)\n   In the same place: new again (may be cut off)' ]]
+check "a walk in a terminal: the words of each stop without control characters, new words in the same place, why it ended, and no JSON"
 echo old > "$work/lines.jsonl"
 (cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
   (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
@@ -505,6 +532,11 @@ talkover doctor --udid $D > "$work/out" 2> "$work/err"
   [[ $(tail -1 "$work/out") == *'"failed":["xcode","simulator"]}' ]] && said "2 of"
 check "doctor through a symlink to bin/talkover, Xcode 27.0, a simulator not booted: the fixes, nothing changed, exit 2"
 echo 27.2 > "$FAKE/xcode"
+/usr/bin/script -q /dev/null "$runner/run.sh" doctor --udid $D < /dev/null > "$work/out" 2>&1
+[[ $? == 2 ]] && tr -d '\r' < "$work/out" > "$work/words" && grep -qx "ok  xcode: Xcode 27.2" "$work/words" &&
+  grep -q "^simulator: Simulator $D is not booted" "$work/words" && grep -q "^  Boot a simulator" "$work/words" &&
+  grep -q "checks failed: simulator" "$work/words" && ! grep -q '"type"' "$work/words"
+check "doctor in a terminal: a list of what passed, what failed with its fix, and no JSON, exit 2"
 touch "$runner/TalkOverRunner/VoiceOverTests.swift"
 "$runner/run.sh" doctor > "$work/out" 2> "$work/err"
 grep -q -F '"name":"runner","ok":true,"detail":"Not built for these sources' "$work/out" && ! said "find:"

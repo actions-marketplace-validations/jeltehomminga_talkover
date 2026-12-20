@@ -18,30 +18,30 @@ here=${0:A:h} # the folder of this script; inside a function $0 is the function'
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk [--udid <udid>] --bundle-id <id> [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
-       $0 audit [--udid <udid>] --bundle-id <id> [--kinds contrast,hitRegion] [--out file]
-       $0 tree [--udid <udid>] --bundle-id <id> [--out file]
+usage="Usage: $0 walk [--udid <udid>] [--bundle-id <id>] [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
+       $0 audit [--udid <udid>] [--bundle-id <id>] [--kinds contrast,hitRegion] [--out file]
+       $0 tree [--udid <udid>] [--bundle-id <id>] [--out file]
        $0 turn [--udid <udid>] --orientation portrait|landscape
        $0 doctor [--udid <udid>]
        $0 --version
-Without --udid, a command uses the one booted simulator with iOS $oldest or later.
+Without --udid, a command uses the one booted simulator with iOS $oldest or later; without --bundle-id, the app in front.
 The kinds, all by default: ${(j:, :)kinds}.
 --max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
 --out writes the JSON lines into that file, made or overwritten, instead of stdout."
 help="$usage
 
-Examples, with the UDID of a booted simulator with iOS $oldest or later in \$UDID (xcrun simctl list devices booted):
-  $0 doctor --udid \"\$UDID\"
-  $0 walk --udid \"\$UDID\" --bundle-id com.apple.Preferences --max-steps 12 --pictures \"\$TMPDIR/settings-walk\"
-  $0 audit --udid \"\$UDID\" --bundle-id com.apple.Preferences --kinds contrast,hitRegion
+Examples, with your app open on a booted simulator:
+  $0 doctor
+  $0 walk --max-steps 12 --pictures \"\$TMPDIR/walk\"
+  $0 audit --kinds contrast,hitRegion
 
 To compare two walks, without a simulator: ${here:h}/bin/talkover diff --help
-The commands print only JSON lines on stdout, and messages on stderr: https://jeltehomminga.github.io/talkover/json-output/
+In a terminal, walk prints the words of each stop, and doctor a list. Into a file or a pipe they print JSON lines, as the other commands always do. Messages go to stderr: https://jeltehomminga.github.io/talkover/json-output/
 Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
   1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped. stderr says why
   2      not ready: Xcode older than $oldest, the simulator not booted, not found or older than iOS $oldest, none or
-         several booted without --udid; doctor: a check failed. stderr says why
+         several booted without --udid, not one app in front without --bundle-id; doctor: a check failed. stderr says why
   128+n  signal n came during the checks or the build, before the runner started; 130 for Ctrl-C"
 usage+=$'\n'"$0 --help gives examples and the exit codes."
 
@@ -103,6 +103,19 @@ find_booted() {
   done
 }
 
+# The apps in front, in $front. iOS gives them a priority of 47, and the apps behind 4 or 31. Services such as
+# WidgetRenderer can have 47 too, but simctl does not list those as apps.
+find_front() {
+  local pid state label id
+  local -a apps=(${(f)"$(xcrun simctl listapps "$udid" 2> /dev/null | plutil -convert json -o - - 2> /dev/null | jq -r 'keys[]' 2> /dev/null)"})
+  front=()
+  xcrun simctl spawn "$udid" launchctl list 2> /dev/null | while read -r pid state label; do
+    [[ $pid == <-> && $label == UIKitApplication:* ]] || continue
+    id=${${label#UIKitApplication:}%%\[*}
+    (($apps[(Ie)$id] && ${$(ps -o pri= -p $pid):-0} > 31)) && front+=($id)
+  done
+}
+
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
 
 # Where the runner is built. A clone builds in its own ios/build, next to its sources. An install (no .git:
@@ -125,7 +138,8 @@ voiceover_on() {
   [[ $(xcrun simctl spawn "$udid" defaults read com.apple.Accessibility VoiceOverTouchEnabled 2> /dev/null) == 1 ]]
 }
 
-# Whether this Mac can run TalkOver: one JSON line per check, then an end line. It changes nothing and holds no lock.
+# Whether this Mac can run TalkOver: one JSON line per check, then an end line; in a terminal a list, for a person.
+# It changes nothing and holds no lock.
 doctor() {
   local -a failed booted named
   local -aU runtimes # a Mac can have two runtimes of the same iOS version
@@ -143,6 +157,10 @@ doctor() {
     if (($2)); then
       ok=false detail=$4 fix=",\"fix\":$(json "$5")" failed+=($1)
       say "$1: $4"$'\n'"  $5"
+    fi
+    if [[ -t 1 ]]; then # what failed is on stderr already
+      [[ $ok == false ]] || print -r -- "ok  $1: $detail"
+      return
     fi
     print -r -- "{\"type\":\"check\",\"schemaVersion\":1,\"name\":\"$1\",\"ok\":$ok,\"detail\":$(json "$detail")$fix}"
   }
@@ -204,7 +222,7 @@ doctor() {
   line= verdict=true
   (($#failed)) && verdict=false
   for name in $failed; do line+="${line:+,}\"$name\""; done
-  print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
+  [[ -t 1 ]] || print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
   (($#failed)) && not_ready "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
   say "All $checks checks passed."
   exit 0
@@ -215,19 +233,19 @@ case $command in
   walk)
     method=testWalk
     allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures --out)
-    required=(--bundle-id)
+    required=()
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
   audit)
     method=testAudit
     allowed=(--udid --bundle-id --kinds --out)
-    required=(--bundle-id)
+    required=()
     stopping="The audit ends when the kind that is running is done."
     ;;
   tree)
     method=testTree
     allowed=(--udid --bundle-id --out)
-    required=(--bundle-id)
+    required=()
     stopping="The tree dump ends when its snapshot is done."
     ;;
   turn)
@@ -299,6 +317,17 @@ cd "$here" || exit 1
 
 check_xcode || not_ready "$problem"$'\n'"$why"
 check_simulator || not_ready "$problem"$'\n'"$why"
+if (($allowed[(Ie)--bundle-id])) && [[ -z $option[--bundle-id] ]]; then
+  for try in {1..10}; do # after a switch, the app behind keeps its priority for up to 3 seconds
+    find_front
+    (($#front > 1)) || break
+    sleep 0.5
+  done
+  (($#front)) || not_ready "No app is in front on the simulator. Open your app on the right screen, or give --bundle-id."
+  (($#front == 1)) || not_ready "Give --bundle-id: $#front apps are in front: ${(j:, :)front}."
+  option[--bundle-id]=$front[1]
+  say "No --bundle-id: using $front[1], the app in front."
+fi
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
 [[ -z $out ]] || exec 1> "$out" || fail "The file for the lines cannot be made: $out"
@@ -361,13 +390,31 @@ stop() {
   say "Stopping. $stopping"
 }
 
-# Prints what the runner wrote since the last time.
+# Prints what the runner wrote since the last time: to a terminal only the words of a walk, for a person.
+[[ $command == walk && -t 1 ]]
+for_person=$((! $?))
 copy() {
-  local result=0
+  local result=0 chunk
   while ((result == 0)); do
-    sysread -i 3 -o 1
-    result=$?
+    if ((for_person)); then
+      sysread -i 3 chunk
+      result=$? text+=$chunk
+    else
+      sysread -i 3 -o 1
+      result=$?
+    fi
   done
+  if [[ $text == *$'\n'* ]]; then
+    # A stay line counts when its words are new, so the line before comes along. The words come from the app: no
+    # control character of them may reach the terminal.
+    print -r -- "$last${text%$'\n'*}" | jq -rs --argjson from $(($#last > 0)) '. as $all | range($from; length) as $i | $all[$i]
+      | ((.utterance // "(no speech)" | gsub("[[:cntrl:]]"; " ")) + if .possiblyTruncated then " (may be cut off)" else "" end) as $said
+      | if .type == "step" then "\(.index). \($said)"
+        elif .type == "stay" and .utterance != null and .utterance != $all[$i - 1].utterance then "   In the same place: \($said)"
+        elif .type == "end" and .reason != "error" then "The walk ended: \(.reason), after \(.steps) steps." else empty end' || stop
+    last=${${text%$'\n'*}##*$'\n'}$'\n'
+    text=${text##*$'\n'}
+  fi
   ((result == 3)) && stop # nobody reads our stdout any more
 }
 

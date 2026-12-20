@@ -3,7 +3,7 @@ title: JSON output
 description: Every line TalkOver prints, every field with its type and meaning, and the exit codes.
 ---
 
-TalkOver prints JSON lines: one JSON object per line, on stdout. Nothing else goes to stdout, so you can pipe it straight into `jq` or your own reader. Messages for people, and the path of xcodebuild's log, go to stderr.
+TalkOver prints JSON lines: one JSON object per line, on stdout. Only in a terminal, two commands print text for a person in their place: `walk` the words of each stop, and `doctor` a list of its checks. Into a file or a pipe, and with the `--out` of `walk`, they print the lines. Nothing else goes to stdout, so you can pipe it straight into `jq` or your own reader. Messages for people, and the path of xcodebuild's log, go to stderr.
 
 - Every line has a `type`, and right after it a `schemaVersion`. The keys come in the same order every time: `type`, `schemaVersion`, then the order of the tables below, which leave `schemaVersion` out.
 - `schemaVersion` is the number `1`. It goes up when a field is renamed or removed, or changes its type or meaning. A new field can come without it, so skip the keys you do not know.
@@ -25,7 +25,7 @@ The lines of a walk are also described as a JSON Schema (draft 2020-12), in `sch
 | `runner` | string | The version of the runner |
 | `xcode` | string | The version of Xcode that `run.sh` found. It accepts 27.2 or later |
 | `ios` | string | The version of iOS in the simulator, as the runner reads it |
-| `bundleId` | string | The app. Not on a turn, which needs no app |
+| `bundleId` | string | The app, also when `run.sh` found it without `--bundle-id`. Not on a turn, which needs no app |
 
 ## A walk
 
@@ -162,7 +162,7 @@ For an orientation it does not know, the runner writes `"error"` with a `message
 
 ## doctor
 
-`bin/talkover doctor [--udid <udid>]`, the same as `ios/run.sh doctor`, checks whether this Mac can walk, in a second or two. It changes nothing, starts no runner and does not hold the lock. It writes one `check` line per check, then an `end` line:
+`bin/talkover doctor [--udid <udid>]`, the same as `ios/run.sh doctor`, checks whether this Mac can walk, in a second or two. It changes nothing, starts no runner and does not hold the lock. It writes one `check` line per check, then an `end` line. In a terminal, it lists what passed and what failed instead. The lines:
 
 ```json
 {"type":"check","schemaVersion":1,"name":"xcode","ok":true,"detail":"Xcode 27.3"}
@@ -209,7 +209,7 @@ Exit 0 when every check passed, 2 otherwise. On stderr, every check that failed 
 
 `bin/talkover diff [--ring] [--words] <before.jsonl> <after.jsonl>` compares the stops of two walks, the `step` and `stay` lines. It needs no simulator and no Xcode, only zsh and jq, so it runs on any machine.
 
-- For each stop it compares `utterance`, `possiblyTruncated` and `moved`. `seconds`, `picture` and `ring` change from walk to walk, and are left out. With `--ring` it compares the ring too, and a ring at most 2 points off in `x`, `y`, `width` and `height` counts as the same. With `--words`, new after 0.8.0, it leaves out `moved`, which can differ after a scroll while VoiceOver says the same.
+- For each stop it compares `utterance`, `possiblyTruncated` and `moved`. `seconds`, `picture` and `ring` change from walk to walk, and are left out. With `--ring` it compares the ring too, and a ring at most 2 points off in `x`, `y`, `width` and `height` counts as the same. With `--words` it leaves out `moved`, which can differ after a scroll while VoiceOver says the same.
 - It lines the stops up by their texts (the longest common subsequence), so one stop more or less shows as one `added` or `removed` line, and the stops after it stay the same. Stops with other texts between the same two stops of both walks pair up as `changed`, in order; the rest are `added` or `removed`.
 - It does not compare the `start` and `end` lines. A file holds a walk when it has a `step` or `stay` line, and only lines of a walk.
 
@@ -260,7 +260,7 @@ Exit 0 when the walks are the same, 1 when they differ, and 2 when a file cannot
 |---|---|
 | `0` | The command ran and was not stopped, its lines were written, and the `end` line has another reason than `"error"`. That includes a walk that ended at a limit, and an audit that is `"incomplete"`. `doctor`: every check passed. `--help`, `help` and `-h`, which print the usage, three examples and these codes on stdout |
 | `1` | It could not start: a wrong option, a lock that stayed taken for 5 seconds, a folder for `--pictures` or a file for `--out` that cannot be made, or a build that failed. Or the `end` line says `"error"`. Or it was stopped, or a line could not be written, whatever the `end` line says. Or there is no `end` line. Or VoiceOver was still on after `run.sh` tried to turn it off |
-| `2` | Not ready: no macOS, an Xcode older than 27.2, a simulator that is not booted, not found or has an iOS older than 27.2, or, without `--udid`, none or several booted simulators with iOS 27.2 or later. npm's `talkover` also gives 2 when no iOS runtime of 27.2 or later is installed. `doctor`: a check failed |
+| `2` | Not ready: no macOS, an Xcode older than 27.2, a simulator that is not booted, not found or has an iOS older than 27.2, or, without `--udid`, none or several booted simulators with iOS 27.2 or later, or, without `--bundle-id`, none or several apps in front. npm's `talkover` also gives 2 when no iOS runtime of 27.2 or later is installed. `doctor`: a check failed |
 | `128` + n | Signal n came during the checks or the build, before the runner started. `130` for SIGINT |
 
 `diff` has its own: 0 the same, 1 different, 2 a file that cannot be read or holds no walk, lines that cannot be written, or a wrong option. See [A diff](#a-diff).
