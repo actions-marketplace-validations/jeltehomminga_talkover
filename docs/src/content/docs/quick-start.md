@@ -5,9 +5,11 @@ description: Walk Apple's Settings app with VoiceOver, then your own app, and re
 
 You need a Mac with:
 
-- Xcode 27.2 or later
-- a booted iPhone simulator with iOS 27.2 or later
+- Xcode 27.2 or 27.3, which need macOS Tahoe 26.6 or later
+- a booted iPhone simulator with iOS 27.2
 - Node 24 or later, for `npx`. No Node? There are [other ways to install](#other-ways-to-install).
+
+TalkOver accepts newer versions of Xcode and iOS too, but they were not tried.
 
 No simulator booted yet? `open -a DeviceHub` opens Device Hub, the app in Xcode 27 where you start one.
 
@@ -30,7 +32,7 @@ You hear VoiceOver on your Mac, see its ring move in the simulator, and read wha
 5. Action Button Button
 ```
 
-The walk goes on to the last element, in about a minute. Then VoiceOver is off again. Ctrl+C stops it sooner. `(may be cut off)` marks a text of exactly 64 characters, where VoiceOver sometimes cuts. A line that starts with `In the same place:` is something new that VoiceOver said without moving on, such as a hint or a second element with the same frame. The first time, npx fetches TalkOver, and TalkOver builds its runner, in 5 to 10 seconds.
+The walk goes on to the last element, in about a minute. Then VoiceOver is off again. Ctrl+C stops it sooner. `(may be cut off)` marks a text of exactly 64 characters, where VoiceOver sometimes cuts. A line that starts with `In the same place:` is something new that VoiceOver said without moving on, such as a hint or a second element with the same frame. A note at a stop points out [a character of an icon font](/talkover/limits/#what-the-lines-cannot-tell): VoiceOver says other words there. The first time, npx fetches TalkOver, and TalkOver builds its runner, in 5 to 10 seconds.
 
 - **Too fast to follow?** Add `--pause 2`: the walk then waits 2 seconds after each stop, so that VoiceOver can finish speaking. Any number from 0 to 10 works, and the text stays the same.
 - **No sound wanted?** Mute the Mac. A muted walk of Settings gave the same texts, word for word.
@@ -43,7 +45,7 @@ Open your app in the simulator, on the screen you want to hear, and walk it:
 npx talkover walk
 ```
 
-TalkOver walks the app in front and does not restart it, so it stays on that screen. The last line says why the walk ended: `stayed` means that VoiceOver stayed at the last element. All reasons are in [how a walk ends](/talkover/how-it-works/#how-a-walk-ends).
+TalkOver walks the app in front and does not restart it, so it stays on that screen. The end of the list says why the walk ended. `stayed` means that VoiceOver did not move on: mostly at the last element, but on a screen that scrolls it can also [get stuck before it](/talkover/limits/#what-voiceover-can-get-wrong). All reasons are in [how a walk ends](/talkover/how-it-works/#how-a-walk-ends).
 
 The recipes for [React Native](/talkover/recipes/react-native/), [SwiftUI](/talkover/recipes/swiftui/) and [UIKit](/talkover/recipes/uikit/) go from your code to what VoiceOver says.
 
