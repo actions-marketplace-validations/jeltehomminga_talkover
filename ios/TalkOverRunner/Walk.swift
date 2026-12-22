@@ -39,18 +39,35 @@ struct Walk {
 
   func callAsFunction() throws {
     var steps = 0
-    try run { try walk(steps: &steps) } results: { [("steps", steps)] }
+    var trail = Trail()
+    var end: String?
+    try run {
+      let reason = try walk(steps: &steps, &trail)
+      end = reason
+      return reason
+    } results: {
+      // Not after an error, and VoiceOver that did not go off is one.
+      guard let end, !run.voiceOver.isEnabled, let app = tree(), let notReached = trail.notReached(end, in: app) else {
+        return [("steps", steps)]
+      }
+      return [("steps", steps), ("notReached", notReached)]
+    }
   }
 
-  private func walk(steps: inout Int) throws -> String {
+  /// Nil when Apple cannot give it: a walk goes on without.
+  private func tree() -> TreeElement? { (try? run.app.snapshot()).map(TreeElement.init) }
+
+  private func walk(steps: inout Int, _ trail: inout Trail) throws -> String {
     let name = run.app.label
 
     try run.turnOff()
+    trail.before = tree()
     let screen = try Screen(pictures: pictures)
+    trail.statusBar = screen.statusBar
     try run.check()
     try run.voiceOver.enable()
 
-    let first = try moveToFirst(appName: name, on: screen)
+    let first = try moveToFirst(appName: name, on: screen, &trail)
     var index = 1
     steps = 1
     try write(first, on: screen, index: index)
@@ -70,6 +87,7 @@ struct Walk {
         (move.moved, move.ring) = try screen.look(sameWords: false, again: true)
       }
       place = move.ring
+      trail.add(move.text, ring: move.ring)
       standstill.add(move.text, moved: move.moved)
       if move.moved == false {
         try write(move, on: screen)
@@ -86,15 +104,26 @@ struct Walk {
 
   /// VoiceOver mostly starts on the first element, but an app or iOS can put it elsewhere. So go back until it stands
   /// still, by the same rules as at the end. The first text has the app's name in it, "selected MyApp Home Button"; the
-  /// moves back give the plain text.
-  private func moveToFirst(appName: String, on screen: Screen) throws -> Move {
+  /// moves back give the plain text. When the tree still has elements above, moves were perhaps lost: then it goes back
+  /// once more.
+  private func moveToFirst(appName: String, on screen: Screen, _ trail: inout Trail) throws -> Move {
     let limit = 200
+    var found: Move?
     let landing = try move(firstSpeech, on: screen).text?.replacingOccurrences(of: "\(appName) ", with: "")
     var standstill = Standstill(heard: landing)
     for _ in 0..<limit {
       let move = try next(run.voiceOver.moveBackward, after: standstill, on: screen)
+      if found != nil { found = move }
       standstill.add(move.text, moved: move.moved)
-      if standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) != nil { return move }
+      guard standstill.end(maxRepeats: maxRepeats, maxSilent: maxSilent) != nil else { continue }
+      trail.start(move.text, ring: move.ring)
+      if found != nil || !trail.seemsLate { return move }
+      found = move
+      standstill = Standstill(heard: move.text)
+    }
+    if let found {
+      trail.start(found.text, ring: found.ring)
+      return found
     }
     throw Failure("VoiceOver did not reach the first element in \(limit) moves.")
   }

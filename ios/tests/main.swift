@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 The TalkOver contributors
 // SPDX-License-Identifier: Apache-2.0
-// Checks Ring.swift and Standstill.swift on the Mac; test-run.sh builds and starts this.
+// Checks Ring.swift, Standstill.swift and NotReached.swift on the Mac; test-run.sh builds and starts this.
 import CoreGraphics
 import Foundation
 
@@ -234,6 +234,130 @@ check(
   standstill.checked(false, text: "A", ring: nil) == false && standstill.checked(false, text: "B", ring: nil) == nil
     && standstill.checked(false, text: "B", ring: ring(button)) == false)
 
+print("# What the walk did not reach, above its ring and below it")
+func element(
+  _ type: String?, _ label: String = "Save", _ frame: CGRect? = CGRect(x: 40, y: 20, width: 100, height: 40),
+  _ children: [TreeElement] = []
+) -> TreeElement {
+  TreeElement(type: type, label: label, identifier: "id", frame: frame, children: children)
+}
+func notReached(
+  _ elements: [TreeElement], _ end: NotReached.End = .before,
+  from stop: Ring? = ring(CGRect(x: 0, y: 80, width: 200, height: 40)),
+  statusBar: Double = 0, rings: [Ring] = [], heard: [String] = [], screen: CGRect? = screen
+) -> [String] {
+  NotReached.elements(
+    end, stop, in: element("application", "App", screen, elements), statusBar: statusBar, rings: rings, heard: heard
+  ).map(\.label)
+}
+func at(_ y: Double, x: Double = 40, height: Double = 40) -> TreeElement {
+  element("button", "Save", CGRect(x: x, y: y, width: 100, height: height))
+}
+let kinds = """
+  button radioButton checkBox disclosureTriangle popUpButton comboBox menuButton toolbarButton slider segmentedControl \
+  pickerWheel switch toggle link searchField staticText textField secureTextField textView menuItem stepper tab
+  """.components(separatedBy: " ")
+check("every control and text", kinds.allSatisfy { notReached([element($0), element($0, "Go", at(20).frame, [at(20)])]) == ["Save", "Go"] })
+check(
+  "no image, other, cell or unknown type",
+  ["image", "other", "cell", nil].allSatisfy { notReached([element($0)]) == [] })
+check("no blank label", notReached([element("button", " \n")]) == [])
+check("no unknown frame", notReached([element("button", "Save", nil)]) == [])
+check("no empty frame", notReached([at(20, height: 0)]) == [])
+check("no element partly off the screen", notReached([at(-1), at(20, x: 101)]) == [])
+check(
+  "no element that is partly behind the status bar",
+  notReached([at(20)], statusBar: 21) == [] && notReached([at(20)], statusBar: 20) == ["Save"])
+check(
+  "nothing that sticks out of what scrolls",
+  ["table", "collectionView", "scrollView", "webView", "other"].map {
+    notReached([element($0, "", CGRect(x: 0, y: 30, width: 200, height: 170), [at(20)])])
+  } == [[], [], [], [], ["Save"]] && notReached([element("table", "", nil, [at(20)])]) == ["Save"])
+check("nothing without the frame of the screen", notReached([at(20)], screen: nil) == [])
+check("above, with 1 point of overlap", notReached([at(41)]) == ["Save"] && notReached([at(41.5), at(130)]) == [])
+check(
+  "below, with 1 point of overlap",
+  notReached([at(119)], .after) == ["Save"] && notReached([at(118.5), at(20)], .after) == [])
+check("nothing without a ring", notReached([at(20), at(130)], from: nil) == [])
+for (name, types, label, expected) in [
+  ("nothing inside a control, text or cell", ["button", "staticText", "cell"], "", []),
+  ("nothing inside a labelled other or image", ["other", "image", nil], "Card", []),
+  ("inside an other without a label", ["other", nil], " ", ["Save"]),
+  (
+    "inside a labelled container",
+    [
+      "window", "navigationBar", "toolbar", "tabBar", "table", "collectionView", "scrollView", "webView", "alert",
+      "sheet",
+    ],
+    "Main", ["Save"]
+  ),
+  ("nothing inside the keyboard, status bar or scroll bars", ["keyboard", "statusBar", "scrollBar"], "", []),
+] as [(String, [String?], String, [String])] {
+  check(name, types.allSatisfy { notReached([element($0, label, screen, [element("button")])]) == expected })
+}
+check(
+  "not when a ring was around its center",
+  notReached([at(20)], rings: [ring(CGRect(x: 80, y: 30, width: 20, height: 20))]) == []
+    && notReached([at(20)], rings: [ring(CGRect(x: 40, y: 20, width: 40, height: 40))]) == ["Save"])
+check(
+  "not when it was heard, in any case, spacing and punctuation",
+  notReached([element("button", "Save,  my\nWork")], heard: ["Selected save , my  work, Button"]) == []
+    && notReached([element("button"), element("button", "Row 5")], heard: ["Cancel, Button", "Row 6"]) == ["Save", "Row 5"])
+check(
+  "a label without letters is heard as it is",
+  notReached([element("button", "+")], heard: ["+ Button"]) == []
+    && notReached([element("button", "+")], heard: ["Plus Button"]) == ["+"])
+let long = "Save " + String(repeating: "my work ", count: 9)
+for (name, utterance, expected) in [
+  ("not when the first part was heard and the rest cut off at 64", String(("Selected " + long).prefix(64)), []),
+  ("the same with an emoji, which counts for two", String(("\u{1F600} " + long).prefix(63)), []),
+  ("a first part of less than 64 is another element", "Selected Save my", [long]),
+  ("a cut text that only ends in the letter it begins with", String(repeating: "x", count: 63) + "s", [long]),
+] {
+  check(name, notReached([element("staticText", long)], heard: [utterance]) == expected)
+}
+check("nothing at both ends is nil", NotReached(before: [], after: []) == nil)
+
+func tree(_ elements: TreeElement...) -> TreeElement {
+  element("application", "App", screen, [element("other", "", screen, elements)])
+}
+func named(_ label: String, _ y: Double, type: String = "button") -> TreeElement {
+  element(type, label, CGRect(x: 40, y: y, width: 100, height: 40))
+}
+func summary(_ trail: Trail, _ reason: String, _ after: TreeElement) -> [[String]]? {
+  trail.notReached(reason, in: after).map { [$0.before.map(\.label), $0.after.map(\.label)] }
+}
+let (back, title, send) = (named("Back", 10), named("Title", 80), named("Send", 150))
+var trail = Trail()
+trail.start("Title", ring: ring(title.frame!))
+check("no tree: not late", !trail.seemsLate && summary(trail, "stayed", tree(back, title)) == nil)
+trail.before = tree(back, title, send)
+check(
+  "both ends of a walk that was only on the title",
+  summary(trail, "stayed", tree(back, title, send)) == [["Back"], ["Send"]])
+check("nothing below at the limit", summary(trail, "limit", tree(back, title, send)) == [["Back"], []])
+check(
+  "nothing above that went away, scrolled or became something else",
+  [[], [named("Back", 12)], [named("Close", 10)], [named("Back", 10, type: "link")]]
+    .allSatisfy { summary(trail, "stayed", element("application", "App", screen, $0 + [title])) == nil })
+for (name, words, place) in [("words", "Back", nil), ("ring", nil, ring(back.frame!))] as [(String, String?, Ring?)] {
+  var later = trail
+  later.add(words, ring: place)
+  check("not what a later stop was on, by its \(name) alone", summary(later, "limit", tree(back, title)) == nil)
+}
+trail.statusBar = 11
+check("nothing behind the status bar", !trail.seemsLate)
+trail.statusBar = 0
+check("late with an element above", trail.seemsLate)
+trail.start("Back", ring: ring(back.frame!))
+check(
+  "a new start counts, and not what was before it",
+  !trail.seemsLate && summary(trail, "stayed", tree(back, title)) == [[], ["Title"]])
+trail.add("Title", ring: nil)
+check("nothing below when the last stop has no ring", summary(trail, "stayed", tree(back, title, send)) == nil)
+trail.add("Send", ring: ring(send.frame!))
+check("nothing when every element had its stop", summary(trail, "stayed", tree(back, title, send)) == nil)
+
 print("# The lines")
 let file = FileManager.default.temporaryDirectory.appending(path: "talkover-\(getpid()).jsonl")
 try Data().write(to: file)
@@ -241,12 +365,15 @@ let noRing: Ring? = nil
 try JSONLines(path: file.path).write([
   ("type", "step"), ("ring", Ring(x: 16, y: 170.666, width: 96, height: 0.5)), ("none", noRing),
   ("rings", [ring(button)]), ("text", "a\u{2028}b\u{2029}c"),
+  ("notReached", NotReached(before: [], after: [element(nil, "Save", button)])),
 ])
 check(
   "schemaVersion 1 after type; an object keeps its order and has two decimals, also in a list; no line separators",
   try String(contentsOf: file, encoding: .utf8)
     == #"{"type":"step","schemaVersion":1,"ring":{"x":16,"y":170.67,"width":96,"height":0.5},"none":null,"#
-    + #""rings":[{"x":40,"y":50,"width":100,"height":44}],"text":"a\u2028b\u2029c"}"# + "\n")
+    + #""rings":[{"x":40,"y":50,"width":100,"height":44}],"text":"a\u2028b\u2029c","#
+    + #""notReached":{"before":[],"after":[{"type":null,"label":"Save","identifier":"id","#
+    + #""frame":{"x":40,"y":50,"width":100,"height":44}}]}}"# + "\n")
 try FileManager.default.removeItem(at: file)
 
 exit(failed ? 1 : 0)
