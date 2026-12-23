@@ -1,8 +1,10 @@
 #!/bin/zsh -f
 # SPDX-FileCopyrightText: 2026 The TalkOver contributors
 # SPDX-License-Identifier: Apache-2.0
-# Takes the place of bin/talkover in the tests: keeps its arguments, TALKOVER_BUILD_DIR and pid in $FAKE, and
+# Takes the place of both run.sh in the tests: keeps its platform, arguments, TALKOVER_BUILD_DIR and pid in $FAKE, and
 # plays run.sh as $FAKE_RUN says.
+oldest=27.2
+print -r -- ${0:A:h:t} > $FAKE/platform
 print -r -- "$*" > $FAKE/args
 print -r -- "${TALKOVER_BUILD_DIR-unset}" > $FAKE/build-dir
 print $$ > $FAKE/pid
@@ -19,6 +21,9 @@ case $FAKE_RUN in
     print -u2 'The walk ended with an error: The app "x" is not running.'
     exit 1 ;;
   no-end) step 1; exit 0 ;;
+  texts)
+    print -r -- '{"type":"step","schemaVersion":1,"index":1,"utterance":"Pay. Button. Double-tap to activate","possiblyTruncated":false,"texts":["Pay. Button","Double-tap to activate"],"moved":false,"ring":null,"seconds":1.2}'
+    print -r -- '{"type":"end","schemaVersion":1,"reason":"limit","steps":1}' ;;
   *)
     step 1
     print -r -- '{"type":"stay","schemaVersion":1,"utterance":"Stop 1","possiblyTruncated":false,"moved":false,"ring":null,"seconds":0.4}'

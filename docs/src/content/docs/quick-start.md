@@ -11,6 +11,8 @@ You need a Mac with:
 
 TalkOver accepts newer versions of Xcode and iOS too, but they were not tried.
 
+This page is about iOS. For an Android emulator, which needs no Xcode, go to [Android](/talkover/android/). When no simulator is booted and one Android emulator runs, `walk` and `doctor` take that emulator.
+
 No simulator booted yet? `open -a DeviceHub` opens Device Hub, the app in Xcode 27 where you start one.
 
 ## Walk Settings
@@ -55,7 +57,7 @@ The recipes for [React Native](/talkover/recipes/react-native/), [Flutter](/talk
 npx talkover doctor
 ```
 
-In a second or two it checks macOS, Xcode, the simulator and the tools that TalkOver needs, and says for each problem what to do. It changes nothing. Its lines are on [JSON output](/talkover/json-output/#doctor).
+In a second or two it checks macOS, Xcode, the simulator and the tools that TalkOver needs, and says for each problem what to do. It changes nothing, except that on Android it puts back what a broken-off walk left. Its lines are on [JSON output](/talkover/json-output/#doctor).
 
 ## More than one simulator
 
@@ -152,6 +154,6 @@ talkover --version
 
 The first five also take `--udid`, for [more than one simulator](#more-than-one-simulator). `walk`, `audit` and `tree` take the app in front; with `--bundle-id com.example.app`, TalkOver first brings that running app to the front, which is safer in a script. `--out file` writes the lines into that file instead of stdout. `--max-moves` is another name for `--max-steps`.
 
-`talkover --help` prints the commands, examples and the exit codes, and `talkover diff --help` those of `diff`. npm's `talkover` adds `cache clear`, which removes the runner it built, and `--verbose`, which also shows xcodebuild's output.
+`talkover --help` prints the commands, examples and the exit codes, and `talkover diff --help` those of `diff`. npm's `talkover` adds `cache clear`, which removes what it built, and `--verbose`, which also shows xcodebuild's output.
 
 The lines of each command are on [JSON output](/talkover/json-output/), with the [exit codes](/talkover/json-output/#exit-codes).

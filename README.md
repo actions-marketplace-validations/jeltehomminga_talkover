@@ -17,7 +17,7 @@ by [Jelte Homminga](https://stellar-web.dev)
 
 </div>
 
-It is for iOS developers and testers who want to know what VoiceOver says in their app, and in which order, without walking it by hand. Scripts, CI jobs and AI agents can read what it writes. With VoiceOver you swipe from one element to the next, and each element is a stop.
+It is for iOS developers and testers who want to know what VoiceOver says in their app, and in which order, without walking it by hand. Scripts, CI jobs and AI agents can read what it writes. With VoiceOver you swipe from one element to the next, and each element is a stop. Early: when no simulator is booted, `npx talkover walk` walks [an Android emulator](https://jeltehomminga.github.io/talkover/android/), with real TalkBack.
 
 In [a small Expo app with mistakes](examples/react-native/App.js), this is what VoiceOver said at four stops, and the change in the code that repairs each:
 
@@ -59,7 +59,7 @@ brew install jeltehomminga/tap/talkover
 
 `brew trust` is there because TalkOver is not in Homebrew's own list. It trusts only this one formula.
 
-When something does not work, run `npx talkover doctor` first. It says what to fix, and changes nothing.
+When something does not work, run `npx talkover doctor` first. It says what to fix, and changes nothing, except that on Android it puts back what a broken-off walk left.
 
 Issues and pull requests are welcome. Answers come from 4 January 2027 on.
 
@@ -68,6 +68,7 @@ Other ways to install, and every command, such as one for Apple's accessibility 
 ## What it needs
 
 - **A Mac with Xcode 27.2 or 27.3, and a simulator with iOS 27.2**, not a device. TalkOver refuses older versions; newer ones were not tried.
+- **For Android, no Xcode**, but the Android SDK, a JDK 17 or later, and an emulator with TalkBack. Tried on Android 17 only: [Android](https://jeltehomminga.github.io/talkover/android/).
 - **Node 24 or later**, for `npx` and the JavaScript API. Homebrew needs no Node.
 - **Nothing in your app:** no source code, no library, no change. Tried on Apple's Settings, on React Native with Expo and on [Flutter](https://jeltehomminga.github.io/talkover/recipes/flutter/#what-is-different-on-flutter); [others not yet](https://jeltehomminga.github.io/talkover/faq/#which-frameworks-does-it-work-with).
 
@@ -115,7 +116,7 @@ console.log(stops.map((stop) => stop.utterance));
 
 ## Use it in CI
 
-`talkover diff` compares the stops of two walks and needs no simulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.11.1` walks and compares in one step, with a summary on the job's page: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
+`talkover diff` compares the stops of two walks and needs no simulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.13.0` walks and compares in one step, with a summary on the job's page: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
 
 ## Hear it
 

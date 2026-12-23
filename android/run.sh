@@ -1,0 +1,559 @@
+#!/bin/zsh -f
+# SPDX-FileCopyrightText: 2026 The TalkOver contributors
+# SPDX-License-Identifier: Apache-2.0
+# Walks the screen that is showing on an Android emulator or phone with TalkBack, and prints the JSON lines of
+# ios/run.sh. The site describes them (docs/src/content/docs/json-output.md) and what is different on Android
+# (android.md). device.sh is the part that runs on the device, and helper/ the app that takes TalkBack's words and
+# places; it is built first when its source has changed. zsh for the reason that ios/run.sh gives.
+zmodload zsh/system
+trap - INT TERM HUP # during the checks and the build a signal simply ends this script
+trap '' PIPE        # a write to a stdout that is closed fails, and TalkBack still has to go off
+setopt no_bg_nice
+
+here=${0:A:h}
+source "$here/adb.zsh"
+oldest=12 # of Android: the first with the shell tool uinput
+tried=17
+talkback=com.google.android.marvin.talkback
+page=https://jeltehomminga.github.io/talkover/android/
+usage="Usage: $0 walk [--udid <serial>] [--bundle-id <package>] [--max-steps n] [--pause seconds] [--pictures folder] [--silent] [--out file]
+       $0 doctor [--udid <serial>]
+Without --udid, a command uses the one Android device that adb shows; without --bundle-id, the app in front.
+Through bin/talkover, without --udid or --android: a booted iOS simulator goes first, then the one emulator that adb
+shows. A phone is used only with one of them.
+--max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
+TalkBack is heard; --silent leaves the voice out. The walk does not wait for the voice: --pause gives it time.
+--out writes the JSON lines into that file, made or overwritten, instead of stdout."
+help="$usage
+
+Examples, with your app open on a device that adb devices shows:
+  $0 doctor
+  $0 walk --max-steps 12 --pictures \"\$TMPDIR/walk\"
+
+During a walk TalkBack is on and the TalkOver helper is the device's speech engine. Both go back as they were at the end.
+Exit codes, as on iOS: 0 the command ran to its end, 1 it could not run, ended with an error or was stopped, 2 this
+Mac or the device is not ready, or a check of doctor failed, 128+n signal n came before the walk started. $page"
+
+# Without control characters: a part of the text can come from a device.
+clean() { print -rl -- "${(@)${(@f)1}//[[:cntrl:]]/}"; }
+say() (clean "$1" >&2) # a subshell: zsh ends a script when a write to a closed stderr fails
+fail() {
+  say "$1"
+  exit 1
+}
+not_ready() {
+  say "$1"
+  exit 2
+}
+
+# adb without our descriptors: 7 is the input of device.sh, which has to end with this script, and 9 the lock.
+on_device() { "$adb" -s "$udid" "$@" < /dev/null 7>&- 9>&-; }
+of_device() { on_device shell "$@" 2> /dev/null; }
+
+find_devices() { devices=(${(f)"$("$adb" devices 2> /dev/null | sed -n $'s/\tdevice$//p')"}); }
+
+# The checks that a walk and doctor share. Each one leaves what it found in $found and what is wrong in $problem.
+check_device() {
+  found=$("$adb" -s "$udid" get-state 2>&1)
+  problem="adb cannot use the device $udid: $found"
+  [[ $found == device ]] || return 1
+  found="Android $(of_device getprop ro.build.version.release)"
+  problem="TalkOver needs Android $oldest or later. $udid has $found."
+  # zsh runs code that is hidden in a number, so what a device sends has to be one before any arithmetic.
+  local api=$(of_device getprop ro.build.version.sdk)
+  [[ $api == <31-> ]] || return 1
+  [[ $api == <37-> ]] || say "TalkOver was tried on Android $tried only. $udid has $found."
+  return 0
+}
+
+check_talkback() {
+  found=$(of_device dumpsys package $talkback | sed -n 's/^ *versionName=//p' | head -n 1)
+  problem="Google's TalkBack ($talkback) is not on $udid."
+  [[ -n $found ]]
+}
+
+check_screen() {
+  found="On and unlocked."
+  problem="The screen of $udid is off or locked."
+  [[ $(of_device dumpsys power) == *mWakefulness=Awake* && $(of_device dumpsys window) != *(isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true)* ]]
+}
+
+check_sdk() {
+  tools=("$sdk"/build-tools/*(N/nOn)) platforms=("$sdk"/platforms/android-*/android.jar(Nn[-1]))
+  java_home=${JAVA_HOME:-$(/usr/libexec/java_home 2> /dev/null)}
+  found="$tools[1], $platforms[1], $java_home"
+  problem="The build tools or a platform of the Android SDK are not in $sdk, or there is no JDK 17 or later."
+  [[ -n $tools && -n $platforms && $("$java_home/bin/javac" -version 2> /dev/null) == javac\ <17->* ]]
+}
+
+# As in ios/run.sh: a clone builds next to its sources, an install in the user's cache.
+build=$here/build
+[[ -e ${here:h}/.git ]] || build=${$(getconf DARWIN_USER_CACHE_DIR)%/}/talkover/$(/sbin/md5 -q -s "$here")
+[[ -z $TALKOVER_BUILD_DIR ]] || build=${TALKOVER_BUILD_DIR:a}/android
+
+needs_build() { [[ ! -e $build/helper.apk || -n $(find "$here/helper" -newer "$build/helper.apk" -print) ]]; }
+
+build_helper() {
+  local work=$run/helper keys=$build/keys
+  mkdir -p "$work/classes" || return 1
+  { # joined with &&, because zsh leaves out `set -e` in a function that is called before ||
+    local -x JAVA_HOME=$java_home
+    "$tools[1]/aapt2" compile --dir "$here/helper/res" -o "$work/res.zip" &&
+      "$tools[1]/aapt2" link -I "$platforms[1]" --manifest "$here/helper/AndroidManifest.xml" -o "$work/helper.apk" \
+        "$work/res.zip" &&
+      "$java_home/bin/javac" --release 17 -classpath "$platforms[1]" -d "$work/classes" \
+        "$here"/helper/src/dev/talkover/helper/*.java &&
+      "$tools[1]/d8" --lib "$platforms[1]" --min-api 31 --output "$work" "$work"/classes/dev/talkover/helper/*.class &&
+      /usr/bin/zip -q -j "$work/helper.apk" "$work/classes.dex" &&
+      "$tools[1]/zipalign" -f 4 "$work/helper.apk" "$work/aligned.apk" &&
+      # A key of this Mac's own: it only has to be the same at the next build.
+      { [[ -e $keys ]] || "$java_home/bin/keytool" -genkeypair -keystore "$keys" -storepass talkover -alias talkover \
+        -keyalg EC -validity 10000 -dname CN=TalkOver; } &&
+      "$tools[1]/apksigner" sign --ks "$keys" --ks-pass pass:talkover --out "$work/signed.apk" "$work/aligned.apk" &&
+      mv "$work/signed.apk" "$build/helper.apk"
+  } >> "$log" 2>&1
+}
+
+lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-android-${udid//[^A-Za-z0-9.-]/_}.lock"; }
+
+# Whether an earlier run was killed, and the device went down before device.sh could put everything back.
+left_behind() {
+  [[ $(of_device "ls /data/local/tmp/talkover-before; settings get secure tts_default_synth
+    settings get secure enabled_accessibility_services") == *talkover* ]]
+}
+put_back() {
+  went=$(on_device shell "command=back"$'\n'"$(< "$here/device.sh")" 2>> "${log:-/dev/null}")
+  [[ $went == back ]]
+}
+elsewhere="A run from another Mac or another user is up on this device."
+
+doctor() {
+  local -a failed devices
+  local checks=0 name line verdict went=
+  json() {
+    local text=${${1//\\/\\\\}//\"/\\\"}
+    text=${${text//$'\n'/\\n}//$'\t'/\\t}
+    print -rn -- "\"${text//[[:cntrl:]]/}\""
+  }
+  report() { # the name of the check, its exit status, what it found when it passed, when it failed, and the fix
+    local ok=true detail=$3 fix=
+    ((checks += 1))
+    if (($2)); then
+      ok=false detail=$4 fix=",\"fix\":$(json "$5")" failed+=($1)
+      say "$1: $4"$'\n'"  $5"
+    fi
+    if [[ -t 1 ]]; then
+      [[ $ok == false ]] || clean "ok  $1: $detail"
+      return
+    fi
+    print -r -- "{\"type\":\"check\",\"schemaVersion\":1,\"name\":\"$1\",\"ok\":$ok,\"detail\":$(json "$detail")$fix}"
+  }
+
+  for name in jq lockf perl; do
+    found=$(whence -p $name)
+    report $name $? "$found" "$name is not there." "run.sh needs $name, which comes with macOS (jq since macOS 15). Put it back, or on PATH."
+  done
+  check_sdk
+  report sdk $? "$found" "$problem" "Install the build tools and a platform with the SDK Manager of Android, and a JDK 17 or later. Set ANDROID_HOME or JAVA_HOME when they are somewhere else."
+  if [[ -z $udid ]]; then
+    find_devices
+    (($#devices == 1)) && udid=$devices[1]
+    [[ -n $udid ]]
+    report device $? "$udid is the one device that adb shows." "adb shows $#devices devices${devices:+: ${(j:, :)devices}}." \
+      "Start one emulator or connect one phone, or give --udid. adb devices shows the serials."
+  fi
+  if [[ -n $udid ]]; then
+    check_device
+    report android $? "$udid has $found." "$problem" "Start an emulator, or connect a phone with USB debugging, with Android $oldest or later."
+  fi
+  if [[ -n $udid ]] && ((! $failed[(Ie)android])); then
+    check_talkback
+    report talkback $? "TalkBack $found." "$problem" "Use an emulator image with Google Play, or install Android Accessibility Suite from the Play Store."
+    check_screen
+    report screen $? "$found" "$problem" "Turn the screen on and unlock it."
+    line=$(lock)
+    if [[ ! -e $line ]] || lockf -s -k -n -t 0 "$line" true; then
+      report lock 0 "Free."
+      found="Nothing of an earlier run is left on the device."
+      if left_behind; then
+        found="An earlier run was broken off. Its settings are put back now. If TalkBack is still on and you do not want that, turn it off on the device."
+        put_back
+      fi
+      line=$?
+      if [[ $went == busy ]]; then
+        report settings 1 "" "$elsewhere" "Wait until that run ends. It puts everything back."
+      else
+        report settings $line "$found" "An earlier run was broken off, and its settings do not go back." \
+          "Run doctor again. Or set the speech engine and TalkBack by hand in the settings of the device, and then forget the old ones: adb -s $udid shell rm /data/local/tmp/talkover-before"
+      fi
+    else
+      report lock 1 "" "Taken: a run is up on $udid, or is still putting its settings back." "Wait until that run ends. If none is up, lsof $line shows what holds the lock."
+    fi
+  fi
+  found="Built in $build, and newer than its sources."
+  needs_build && found="Not built for these sources: the next walk builds it in $build first, which takes a few seconds."
+  report helper 0 "$found"
+
+  line= verdict=true
+  (($#failed)) && verdict=false
+  for name in $failed; do line+="${line:+,}\"$name\""; done
+  [[ -t 1 ]] || print -r -- "{\"type\":\"end\",\"schemaVersion\":1,\"ok\":$verdict,\"checks\":$checks,\"failed\":[$line]}"
+  (($#failed)) && not_ready "$#failed of $checks checks failed: ${(j:, :)failed}. Each has a fix above."
+  say "All $checks checks passed."
+  exit 0
+}
+
+command=$1
+case $command in
+  walk) allowed=(--udid --bundle-id --max-moves --max-steps --pause --pictures --out) ;;
+  doctor) allowed=(--udid) ;;
+  help | --help | -h)
+    print -r -- "$help"
+    exit 0
+    ;;
+  audit | tree | turn) fail "$command works on iOS only."$'\n'"$usage" ;;
+  *) fail "$usage" ;;
+esac
+shift
+typeset -A option=(--max-moves 200 --pause 0)
+given=()
+while (($#)); do
+  if [[ $1 == --android || $1 == --silent && $command == walk ]]; then
+    given+=($1)
+    shift
+    continue
+  fi
+  (($allowed[(Ie)$1])) || fail "Unknown option on Android: $1"$'\n'"$usage"
+  [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
+  option[$1]=$2 given+=($1)
+  shift 2
+done
+(($given[(Ie)--max-steps] && $given[(Ie)--max-moves])) && fail "Give --max-steps or --max-moves, not both: they are the same."
+for name in --max-moves ${given[(r)--max-steps]}; do
+  [[ $option[$name] =~ '^[1-9][0-9]{0,8}$' ]] || fail "$name has to be a whole number from 1, not $option[$name]."
+done
+option[--max-moves]=${option[--max-steps]:-$option[--max-moves]}
+[[ $option[--pause] =~ '^([0-9](\.[0-9]+)?|10(\.0+)?)$' ]] || fail "--pause has to be a number of seconds from 0 to 10, not $option[--pause]."
+[[ -n $adb ]] || not_ready "adb is not on PATH and not in $sdk/platform-tools. Install the Android SDK Platform-Tools."
+"$adb" start-server 2> /dev/null # before the lock: the server lives on, and would hold it
+udid=$option[--udid]
+[[ $command == doctor ]] && doctor
+if [[ -z $udid ]]; then
+  find_devices
+  (($#devices == 1)) || not_ready "Give --udid: adb shows $#devices devices${devices:+: ${(j:, :)devices}}."
+  udid=$devices[1]
+  say "No --udid: using $udid, the one device that adb shows."
+fi
+pictures=${option[--pictures]:+${option[--pictures]:a}}
+
+# One run per device. device.sh's adb inherits the lock, so it is free only when everything is put back.
+exec 9> "$(lock)" || exit 1
+lockf -s -t 5 9 || fail "A run is already up on this device, or is still putting its settings back."
+
+check_device || not_ready "$problem"
+check_talkback || not_ready "$problem"
+check_screen || not_ready "$problem"
+front=${${$(of_device dumpsys activity activities | grep -m 1 topResumedActivity=)[(r)*/*]}%%/*}
+[[ $front =~ '^[A-Za-z0-9_.]+$' ]] || not_ready "No app is in front on $udid. Open your app on the right screen."
+[[ -z $option[--bundle-id] || $option[--bundle-id] == $front ]] || not_ready "$option[--bundle-id] is not in front on $udid. $front is."
+[[ -n $option[--bundle-id] ]] || say "No --bundle-id: using $front, the app in front."
+
+[[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
+[[ -z $option[--out] ]] || exec 1> "$option[--out]" || fail "The file for the lines cannot be made: $option[--out]"
+run=$(mktemp -d) || exit 1
+log=$run/log
+mkdir -p "$build" || fail "The folder for the build cannot be made: $build"
+exec 8> "$build/.lock" || exit 1
+lockf -s 8
+if needs_build; then
+  check_sdk || not_ready "$problem"
+  say "Building the helper first, in $build."
+  build_helper || fail "The build failed. The whole output is in $log"$'\n'"$(grep -i error "$log")"
+fi
+helper=$run/installed.apk
+cp "$build/helper.apk" "$helper" || exit 1
+exec 8>&-
+if [[ $(of_device 'md5sum $(pm path dev.talkover.helper | cut -d: -f2)') != $(/sbin/md5 -q "$helper")* ]]; then
+  # Android turns a service off when its app is replaced: not under a run from another Mac, or while one is left behind.
+  put_back
+  [[ $went != busy ]] || fail "$elsewhere"
+  say "Installing the TalkOver helper on $udid."
+  # A helper that another folder of TalkOver built has another key, and Android refuses to go over it.
+  on_device install -r "$helper" >> "$log" 2>&1 ||
+    { on_device uninstall dev.talkover.helper && on_device install "$helper"; } >> "$log" 2>&1 ||
+    fail "The helper could not be installed. The whole output is in $log"$'\n'"$(tail -n 3 "$log")"
+fi
+
+# Prints a line: to a terminal only the words of a walk, for a person.
+for_person=0
+[[ -t 1 ]] && for_person=1
+line() {
+  # Node's readline ends a line at these two characters, which jq writes as they are.
+  local text=${${1//$'\xe2\x80\xa8'/\\u2028}//$'\xe2\x80\xa9'/\\u2029}
+  ((for_person)) && text=$(jq -r --arg page "$page" 'def clean: gsub("[[:cntrl:]]"; " ");
+    if .type == "step" then "\(.index). \(.utterance // "(no speech)" | clean)"
+    elif .type == "stay" and .utterance != null then "   In the same place: \(.utterance | clean)"
+    elif .type == "end" and .reason != "error" then
+      "The walk ended: " + {stayed: "TalkBack did not go on, so it is at the last element",
+        limit: "it made all the moves it was allowed"}[.reason] + " (\(.reason))."
+      + if .notReached then .notReached as {$before, $after}
+          | "\nThe app shows elements that TalkBack was not on: \($before | length) above the first stop and \($after | length) below the last (\($before + $after | .[:3] | map("\"\(.label | clean)\"") | join(", "))). \($page)"
+        else "" end
+    else empty end' <<< "$text")
+  [[ -z $text ]] || print -r -- "$text" 2> /dev/null || stopped="The lines could not be written."
+}
+
+# From here on a signal lets the walk end by itself, so that the settings go back.
+stopped=
+trap 'stopped="The walk was stopped."' INT TERM HUP
+[[ -z $pictures ]] || on_device exec-out screencap -p > "$pictures/before.png"
+mkfifo "$run/to" "$run/from" || exit 1
+# In a session of its own: a Ctrl-C reaches our whole process group, and device.sh still has to put everything back.
+/usr/bin/perl -MPOSIX=setsid -e 'setsid; exec @ARGV or die' \
+  "$adb" -s "$udid" shell "command=walk"$'\n'"$(< "$here/device.sh")" < "$run/to" > "$run/from" 2>> "$log" &
+session=$!
+exec 7> "$run/to" 6< "$run/from"
+
+# One question to device.sh, with a swipe before it or not; the lines of the answer in $answer.
+ask() {
+  local text
+  answer=()
+  print -r -u 7 -- "$1" 2> /dev/null || return 1
+  while IFS= read -r -t 30 -u 6 text; do
+    [[ $text == . ]] && return
+    answer+=("$text")
+  done
+  return 1
+}
+
+# Asks, and reads the answer: $n the number of notes so far, $moved, $out when TalkBack left the app, $away when the
+# app is not in front any more, $round when TalkBack went round to where it started, and the $fields of a line. $late
+# has the fields of an element that TalkBack came to after the last answer. An error goes to $broken.
+listen() { # the question, whether a swipe goes first, the swipe
+  local up explored off away turned try
+  local -a all=()
+  for try in 1 2 3; do
+    ask "$1 $n $2 4000 $3" || {
+      broken="The connection with the device broke off."
+      return 1
+    }
+    all+=($answer)
+    {
+      read -r off now up explored moved out round away turned
+      IFS= read -r fields
+      IFS= read -r late
+    } <<< "$(print -rl -- $all | jq -Rnr --arg app "$front" --arg touch $2 --argjson index $index --argjson rotation $rotation \
+      --argjson density $density '
+      def dp: . / $density * 100 | round / 100;
+      def last_of($type): map(select(.type == $type)) | last;
+      # Of the notes about one element.
+      def fields($seconds): last_of("focus") as $focus
+        | [.[] | select(.type == "speech") | .text | select(test("\\S"))] as $texts
+        | {utterance: (if $texts == [] then null else $texts | join(". ") end)}
+          + if $texts == [] then {error: "noSpeech"} else {possiblyTruncated: false} end
+          + if ($texts | length) > 1 then {texts: $texts} else {} end
+          + {moved: ($focus != null and ($texts != [] or any(.[]; .type == "focus" and .same != true))),
+            ring: (if $focus.frame then $focus.frame | map_values(dp) else null end), seconds: $seconds};
+      [inputs | fromjson?] as $notes
+      | ($notes | last_of("now")) as $now | ($notes | last_of("down")) as $down
+      # What came before the swipe belongs to the element before; at the start only the words of the element count.
+      | ($notes | map(.type) | rindex(if $touch == "touch" then "down" else "focus" end) // 0) as $from
+      | $notes[$from:] as $own | ($own | last_of("focus")) as $focus
+      | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100)) as $fields
+      | (if $touch == "touch" then $notes[:$from] else [] end) as $earlier
+      | ($earlier | map(.type == "focus" and .same != true) | rindex(true)) as $moved_late
+      | ([($notes | last_of("off") != null), ($now.n // -1), ($notes | last_of("up") != null),
+          ($notes | last_of("explore") != null), $fields.moved, ($fields.moved and $focus.package != $app),
+          # From the first element to itself: there is no other one.
+          ($now.round == true
+            or $index <= 1 and $focus != null and all($own[]; .type != "focus" or .same == true)), ($now.front != null and $now.front != $app),
+          ($now.rotation != null and $now.rotation != $rotation)] | map(tostring | gsub("\\s"; "")) | join(" ")),
+      ($fields | tojson),
+      (if $moved_late == null then "" else $earlier[$moved_late:] | select(.[0].package == $app) | fields(0) | tojson end)')"
+    [[ $now == (-1|<->) ]] || now=-1
+    [[ $off == true || $explored == true ]] && break
+    # Without the last line it took too long. The same notes come again with the next answer.
+    [[ $now -ge 0 && ($now -lt $n || $2 == touch && $up == true || $2 == start && $moved == true) ]] && break
+    all=()
+    set -- "$1" "$2" ""
+    [[ $2 == touch ]] || sleep 1
+  done
+  if [[ $off == true ]]; then
+    broken="TalkBack went off, so no swipe was made. A program that reads the screen through UiAutomation turns it off, such as uiautomator, Appium or Maestro."
+  elif ((now < 0)); then
+    broken="The helper on the device gave no answer in time."
+  elif ((now < n)); then
+    broken="The helper on the device was started again during the walk."
+  elif [[ $turned == true ]]; then
+    broken="The screen was turned during the walk."
+  elif [[ $explored == true ]]; then
+    broken="Android took a swipe for a touch, so TalkBack lost its place."
+  elif [[ $2 == touch && $up != true ]]; then
+    broken="The device did not take the swipe."
+  elif [[ $out == true && $away == true ]]; then
+    broken="TalkBack is not in $front: something else is over it."
+  fi
+  n=$now
+  [[ -z $broken ]]
+}
+
+swipe() { # forward or back, and the question after it
+  [[ -z $stopped ]] || return 1
+  [[ $sysparams[ppid] == $PPID ]] || { stopped="The walk was stopped."; return 1; } # our caller is gone
+  ((index)) && sleep $option[--pause] # not on the way to the first element
+  listen ${2:-wait} touch "$swipes[$1]"
+}
+
+# The events of one swipe over half the screen, in about 50 ms. The touchscreen does not turn with the display.
+events() { # from and to, in ten-thousandths of the width as it is now
+  local i x y at text='"id":1,"command":"inject","events":'
+  local delay='{"id":1,"command":"delay","duration":8}'
+  for i in {0..6}; do
+    at=$(($1 + ($2 - $1) * i / 6))
+    case $rotation in
+      0) x=$at y=5500 ;;
+      1) x=4500 y=$at ;;
+      2) x=$((9999 - at)) y=4500 ;;
+      3) x=5500 y=$((9999 - at)) ;;
+    esac
+    ((i)) && print -rn -- "{${text}"'['"3,53,$x,3,54,$y,0,0,0]} $delay " ||
+      print -rn -- "{${text}"'['"3,47,0,3,57,1,3,53,$x,3,54,$y,1,330,1,0,0,0]} $delay "
+  done
+  print -r -- "{${text}"'['"3,57,-1,1,330,0,0,0,0]}"
+}
+
+step() { # the fields of a line
+  local picture=
+  print -r -- "$2" >> "$run/heard"
+  if [[ -n $pictures ]]; then
+    ((shots += 1))
+    picture=${(l:3::0:)shots}.png
+    on_device exec-out screencap -p > "$pictures/$picture"
+    picture=",\"picture\":\"$picture\""
+  fi
+  if [[ $1 == stay ]]; then
+    line "{\"type\":\"stay\",\"schemaVersion\":1,${${2#\{}%\}}$picture}"
+  else
+    ((index += 1))
+    line "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$index,${${2#\{}%\}}$picture}"
+  fi
+}
+
+# Walks, and leaves the reason of the end in $reason; 1 after an error, with why in $broken or $stopped.
+walk() {
+  local back still=0 moves=0 stays=0 ready first_out= rtl
+  read -r -t 60 -u 6 ready
+  [[ $ready != busy ]] || { broken="$elsewhere"; return 1; }
+  [[ $ready == ready ]] || { broken="TalkBack could not be turned on."; return 1; }
+  # The question of `about` has no use for the other words of the line.
+  for back in {1..40}; do
+    [[ -z $stopped ]] || return 1
+    ask "about - - -" || { broken="The connection with the device broke off."; return 1; }
+    about=$(print -rl -- $answer | jq -Rrc 'fromjson? | select(.android)')
+    [[ -n $about ]] && break
+    sleep 0.25
+  done
+  [[ -n $about ]] || { broken="The helper did not come on."; return 1; }
+  { read -r density; read -r rotation; read -r rtl; } <<< "$(jq -r '.density, .rotation, .rtl' <<< "$about")"
+  [[ $density =~ '^[0-9]+(\.[0-9]+)?$' && $rotation == [0-3] ]] || { broken="The helper gave an answer that cannot be read."; return 1; }
+  swipes=(forward "$(events 2500 7500)" back "$(events 7500 2500)")
+  # Where the screen reads from right to left, TalkBack goes on with a swipe to the left.
+  [[ $rtl != true ]] || swipes=(forward "$swipes[back]" back "$swipes[forward]")
+  started=1
+  line "$(jq -c --arg runner "$runner" --arg app "$front" '{type: "start", schemaVersion: 1, runner: $runner,
+    platform: "android", android, talkback, bundleId: $app}' <<< "$about")"
+
+  (($given[(Ie)--silent])) || ask "voice - - -"
+
+  # To the first element: back until TalkBack stays where it is. One move can come to nothing in the middle, when the
+  # app has to scroll first: so then on and back again, and only the second one counts. What it said there last is step 1.
+  listen wait start || return 1
+  [[ $moved == true ]] && first=$fields first_out=$out
+  for ((back = 0; still < 2; back++)); do
+    ((back < 200)) || { broken="TalkBack did not come to a first element in 200 moves back."; return 1; }
+    swipe back || return 1
+    [[ -z $late ]] || first=$late first_out=false still=0 # where TalkBack was when this move began
+    [[ $moved == true ]] && first=$fields first_out=$out
+    if [[ $moved == true && $round == false ]]; then # it is not there yet
+      still=0
+      continue
+    fi
+    ((still += 1))
+    ((still < 2)) || break
+    swipe forward && swipe back || return 1
+    [[ $moved == true ]] && first=$fields first_out=$out
+  done
+  [[ -n $first ]] || { broken="TalkBack came to no element."; return 1; }
+  [[ $first_out == false ]] || { broken="TalkBack is not in $front: something else is over it."; return 1; }
+  first=${first/,\"moved\":true,/,\"moved\":false,}
+  step step "$first"
+  ask "tree $front - -" && print -rl -- $answer > "$run/above"
+
+  while ((moves < option[--max-moves])); do
+    ((moves += 1))
+    if ((stays)); then swipe forward round; else swipe forward; fi || return 1
+    if [[ -n $late ]]; then
+      stays=0
+      pictures= step step "$late" # the screen already shows the next element
+      last=$late
+    fi
+    # After the last element TalkBack stands still once, and the next move goes round to the first one.
+    [[ $moved == true && ($out == true || $round == true) ]] && { reason=stayed; return; }
+    if [[ $moved == true ]]; then
+      stays=0
+      step step "$fields"
+      last=$fields
+    else
+      ((stays += 1))
+      step stay "$(jq -c --argjson at "${last:-$first}" '.ring = $at.ring' <<< "$fields")"
+      ((stays < 2)) || { reason=stayed; return; }
+    fi
+  done
+  sleep $option[--pause]
+  reason=limit
+}
+
+runner=$(sed -n 's/.*static let version = "\(.*\)"/\1/p' "${here:h}/ios/TalkOverRunner/Run.swift")
+typeset -A swipes
+n=0 index=0 shots=0 started=0 reason= broken= first= last= late= density=1 rotation=0
+: > "$run/above" > "$run/below" > "$run/heard"
+walk
+[[ $reason == stayed ]] && ask "tree $front - -" && print -rl -- $answer > "$run/below"
+trap '' INT TERM HUP # a signal would break off what puts everything back
+exec 7>&-            # the end of its input: device.sh does that now
+back=
+while IFS= read -r -t 30 -u 6 text; do [[ $text == back ]] && back=yes; done
+code=0
+[[ -n $back || $broken == $elsewhere ]] || put_back || {
+  say "The settings of $udid did not go back. Run $0 doctor --udid $udid when the device answers again. The log may say why: $log"
+  code=1
+}
+
+message=${stopped:-$broken}
+if ((started)); then
+  # The trees in files: together they can be more than macOS lets a command have as arguments.
+  end=$(jq -nc --arg reason "$reason" --arg message "$message" --argjson steps $index --argjson density $density \
+    --rawfile above "$run/above" --rawfile below "$run/below" --slurpfile heard "$run/heard" \
+    --argjson first "${first:-null}" --argjson last "${last:-${first:-null}}" '
+    def missed($tree; at): [$tree | split("\n")[] | fromjson? | .frame |= map_values(. / $density * 100 | round / 100)
+      | .label as $label | select((.frame | at) and all($heard[].utterance // ""; contains($label) | not))];
+    {type: "end", schemaVersion: 1}
+    + if $message != "" then {reason: "error", message: $message, steps: $steps} else {reason: $reason, steps: $steps}
+      + ({before: (if $first.ring then missed($above; .y + .height <= $first.ring.y) else [] end),
+          after: (if $last.ring then missed($below; .y >= $last.ring.y + $last.ring.height) else [] end)}
+        | if .before + .after == [] then {} else {notReached: .} end) end' 2>> "$log")
+  [[ -n $end ]] || stopped="The last line could not be made."
+  line "$end"
+  message=${stopped:-$broken}
+  [[ -z $message ]] || say "The walk ended with an error: $message"
+else
+  say "The walk did not start: $message"
+fi
+[[ -z $message ]] || code=1
+if ((code)); then
+  say "What adb said: $log"
+  rm -rf "$run"/{helper,installed.apk,to,from,above,below,heard}
+else
+  rm -rf "$run"
+fi
+exit $code

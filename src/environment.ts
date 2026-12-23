@@ -41,8 +41,8 @@ export function recent(have: string, need: string): boolean {
 }
 
 // process.env given, as Jest hands each test file its own copy, which execFileSync would not use by itself.
-const run = (command: string, args: string[]) =>
-  execFileSync(command, args, { encoding: 'utf8', env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+const run = (command: string, args: string[], env: Record<string, string> = {}) =>
+  execFileSync(command, args, { encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** The two lines of `xcodebuild -version`, such as "Xcode 27.2" and "27C5040e"; undefined when it does not run. */
 export function xcode(): { name: string; build: string } | undefined {
@@ -54,11 +54,28 @@ export function xcode(): { name: string; build: string } | undefined {
   }
 }
 
-/** Checks macOS, Xcode and an iOS runtime. Returns Xcode's build version; throws a TalkOverError with exit 2. */
-export function checkEnvironment(): string {
+/**
+ * Where bin/talkover sends this call: "ios" or "android" and the emulator it found, and on a second line what it tells
+ * the caller. The call gets the answer back in TALKOVER_GOES, so that simctl and adb are asked once.
+ */
+export function goesTo(args: string[]): string {
+  if (process.platform !== 'darwin') {
+    throw new TalkOverError('TalkOver runs only on macOS, also for Android: Xcode and the iOS Simulator need a Mac.', 2);
+  }
+  return run('/bin/zsh', ['-f', join(root, 'bin', 'talkover'), ...args], { TALKOVER_GOES: 'ask' }).trimEnd();
+}
+
+export const isAndroid = (goes: string) => goes.startsWith('android');
+
+/**
+ * Checks Xcode and an iOS runtime, unless the call goes to Android. Returns Xcode's build version, for Android
+ * undefined; throws a TalkOverError with exit 2.
+ */
+export function checkEnvironment(goes: string): string | undefined {
+  if (isAndroid(goes)) return undefined;
   const need = oldest();
-  const notReady = (sentence: string) => new TalkOverError(sentence, 2);
-  if (process.platform !== 'darwin') throw notReady('TalkOver runs only on macOS: Xcode and the iOS Simulator need a Mac.');
+  const [, note] = goes.split('\n');
+  const notReady = (sentence: string) => new TalkOverError(note ? `${note}\n${sentence}` : sentence, 2);
   const found = xcode();
   if (!found) throw notReady(`TalkOver needs Xcode ${need} or later, and xcodebuild -version does not run on this Mac: npx talkover doctor shows why.`);
   if (!recent(found.name.replace(/^Xcode /, ''), need)) {

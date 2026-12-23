@@ -14,7 +14,7 @@ TalkOver comes with an [Agent Skill](https://agentskills.io), `skills/talkover/S
 /plugin install talkover@talkover
 ```
 
-The plugin also puts the `talkover` command on the agent's PATH. Other agents that read Agent Skills can use the folder `skills/talkover/` from a clone. `bin/talkover --help` prints every command, three examples and the exit codes.
+The plugin also puts the `talkover` command on the agent's PATH. Other agents that read Agent Skills can use the folder `skills/talkover/` from a clone. `bin/talkover --help` prints every command, three examples and the exit codes, and `bin/talkover help --android` those for Android.
 
 ## Run the walk
 
@@ -28,7 +28,7 @@ echo "exit $?"
 
 `tee` keeps the lines in a file, so the agent can read them again without a second walk. `set -o pipefail` makes `$?` the exit code of `talkover`, not of `tee`.
 
-Without `--bundle-id`, TalkOver walks the app in front. An agent does better to name the app, because nobody watches which one that is. TalkOver finds the booted simulator by itself. When several are booted, it exits 2 and lists them: add `--udid <udid>` for the right one.
+Without `--bundle-id`, TalkOver walks the app in front. An agent does better to name the app, because nobody watches which one that is. TalkOver finds the booted simulator by itself. When several are booted, it exits 2 and lists them: add `--udid <udid>` for the right one. When none is booted and one Android emulator runs, the walk goes to [that emulator](/talkover/android/), and stderr names it.
 
 ## What comes out
 
@@ -100,7 +100,7 @@ Paste this into your agent's instructions file. With npm, write `npx talkover` i
 ```md
 ## VoiceOver walks with TalkOver
 
-- Before a walk, the app must be open on the screen to read, on a booted simulator with iOS 27.2.
+- Before a walk, the app must be open on the screen to read, on a booted simulator with iOS 27.2. Check that one is booted: without one, the walk goes to an Android emulator that runs. Ask me before you walk that.
 - Run in one shell call: `set -o pipefail; talkover walk --bundle-id <id> | tee walk.jsonl; echo "exit $?"`
 - One walk at a time per simulator. Run no UI tests on it during a walk. VoiceOver is off afterwards.
 - Exit 1: the walk could not run or broke off. Tell me what stderr says.

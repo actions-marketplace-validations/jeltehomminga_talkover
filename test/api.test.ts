@@ -10,6 +10,7 @@ beforeEach(() => {
   reset();
   delete process.env.FAKE_RUN;
   delete process.env.FAKE_XCODE;
+  delete process.env.FAKE_DEVICE;
 });
 Object.assign(process.env, env);
 const { walk, walkAll, TalkOverError } = (await import(join(pkg, 'dist', 'index.js'))) as typeof import('../src/index.ts');
@@ -36,6 +37,18 @@ test('walkAll: the arguments, one stop per step line without type and schemaVers
 test('walkAll without options: the app in front, which run.sh finds', async () => {
   await walkAll();
   assert.equal(kept('args'), 'walk');
+});
+
+test('Android: without Xcode, with --android and --silent, and the texts of a stop', async () => {
+  Object.assign(process.env, { FAKE_XCODE: 'none', FAKE_RUN: 'texts' });
+  const [stop] = await walkAll({ android: true, silent: true });
+  assert.equal(kept('args'), 'walk --android --silent');
+  assert.deepEqual(stop.texts, ['Pay. Button', 'Double-tap to activate']);
+  await walkAll({ udid: 'emulator-5554' });
+  assert.equal(kept('args'), 'walk --udid emulator-5554');
+  process.env.FAKE_DEVICE = 'emulator-5556';
+  await walkAll();
+  assert.equal(kept('args'), 'walk --udid emulator-5556');
 });
 
 test('onEnd: why the walk ended', async () => {

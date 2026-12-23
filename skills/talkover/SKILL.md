@@ -1,8 +1,8 @@
 ---
 name: talkover
-description: Walks an iOS app in the iOS Simulator with real VoiceOver, using TalkOver, and reads what VoiceOver said at each stop from the JSON lines it prints. Use when someone wants to know what VoiceOver says in their app and in which order, which elements it reads without words, or wants that as evidence for an accessibility review. Needs a Mac with Xcode 27.2 or later and a booted simulator with iOS 27.2 or later.
+description: Walks an iOS app in the iOS Simulator with real VoiceOver, using TalkOver, and reads what VoiceOver said at each stop from the JSON lines it prints. Use when someone wants to know what VoiceOver says in their app and in which order, which elements it reads without words, or wants that as evidence for an accessibility review. Needs a Mac with Xcode 27.2 or later and a booted simulator with iOS 27.2 or later. Early, it also walks an Android emulator with real TalkBack, which needs the Android SDK and a JDK 17 or later instead of Xcode.
 license: Apache-2.0
-compatibility: macOS with Xcode 27.2 or later, a booted simulator with iOS 27.2 or later (tried on Xcode 27.2 and 27.3, with iOS 27.2), and TalkOver (npm, Homebrew or a clone of https://github.com/jeltehomminga/talkover). zsh, jq, lockf and perl come with macOS.
+compatibility: macOS with Xcode 27.2 or later, a booted simulator with iOS 27.2 or later (tried on Xcode 27.2 and 27.3, with iOS 27.2), and TalkOver (npm, Homebrew or a clone of https://github.com/jeltehomminga/talkover). zsh, jq, lockf and perl come with macOS. For Android, no Xcode, but the Android SDK, a JDK 17 or later and an emulator with TalkBack.
 ---
 
 # TalkOver: what VoiceOver says
@@ -13,7 +13,8 @@ TalkOver drives real VoiceOver in the iOS Simulator. It moves VoiceOver forward 
 
 - What VoiceOver says in an app on the iOS Simulator: the words, the order, the stops where it says nothing.
 - Whether VoiceOver says something else than in an earlier walk: `talkover diff`, below.
-- Not today: Android and TalkBack, a real iPhone or iPad.
+- Early: what TalkBack says in an Android emulator. See "On Android" below: some options and lines differ.
+- Not today: a real iPhone or iPad. No Android phone was tried.
 
 ## Find TalkOver
 
@@ -26,11 +27,11 @@ Take the first that works, and call it `talkover` below:
 
 If none works, ask the user where their clone is, or whether to clone https://github.com/jeltehomminga/talkover. Install nothing else.
 
-`talkover --help` prints every command and option, examples and the exit codes.
+`talkover --help` prints every command and option, examples and the exit codes. For Android, `talkover help --android` does, and with npm `npx talkover --help`.
 
 ## Before a walk
 
-1. Run `talkover doctor`. It checks the Mac, Xcode and the iOS runtime (27.2 or later), the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 2: tell the user each `fix`, and do not change their Xcode or simulators yourself. TalkOver finds the one booted simulator by itself. When several are booted, doctor lists them: ask the user which one, add `--udid <udid>` to every command, and write that UDID in place of `booted` below.
+1. Run `talkover doctor`. It checks the Mac, Xcode and the iOS runtime (27.2 or later), the simulator, the tools and the lock in a second or two, and changes nothing. It prints one line per check, then an `end` line whose `failed` names the checks that failed; each of those has a `fix`. Exit 2: tell the user each `fix`, and do not change their Xcode or simulators yourself. TalkOver finds the one booted simulator by itself. When none is booted and one Android emulator runs, doctor checks that emulator, stderr names it, and a walk would go there too: for iOS, ask the user to boot a simulator first; for Android, see "On Android" below. When several are booted, doctor lists them: ask the user which one, add `--udid <udid>` to every command, and write that UDID in place of `booted` below.
 2. The app must be running, on the screen to read. TalkOver does not start it. `xcrun simctl launch booted <bundle-id>` starts an app that is installed.
 3. A walk starts on the screen as it is, scrolled as it is. To walk from the top, ask the user first, because the app loses its state; then `xcrun simctl terminate booted <bundle-id>`, and launch it again.
 4. VoiceOver speaks aloud on the Mac during a walk. Tell the user before you start one.
@@ -50,7 +51,7 @@ echo "exit $?"
 - `--pictures <folder>` keeps a screenshot after each move, named in the line's `picture` field, and `before.png`.
 - `--pause <seconds>` waits after each stop, so that a person hears VoiceOver to the end. The text is the same without it.
 - A walk of 12 moves takes about a minute. A stop where VoiceOver says nothing takes about 9 seconds. The first run also builds the runner, for some seconds; stderr then says `Building the runner first, in <folder>.` When the shell call times out, the walk stops and ends with `error`.
-- Exit 0: the walk ran to its end, also at a limit. Exit 1: it could not run, broke off or was stopped; stderr says why. Exit 2: the Mac or the simulator is not ready, such as Xcode or iOS older than 27.2, a simulator that is not booted, no `--udid` with none or several booted, or no `--bundle-id` with none or several apps in front; stderr says what to fix. Exit 128 plus a number: a signal ended it before the runner started.
+- Exit 0: the walk ran to its end, also at a limit. Exit 1: it could not run, broke off or was stopped; stderr says why. Exit 2: the Mac or the simulator is not ready, such as Xcode or iOS older than 27.2, a simulator that is not booted, no `--udid` with several booted, or with none and no Android emulator, or no `--bundle-id` with none or several apps in front; stderr says what to fix. Exit 128 plus a number: a signal ended it before the runner started.
 
 ## Read the lines
 
@@ -93,6 +94,29 @@ Every line and field: https://jeltehomminga.github.io/talkover/json-output/, and
 `talkover diff <before.jsonl> <after.jsonl>` compares the stops of two walks, for instance before and after a change to the app. It needs no simulator. It compares `utterance`, `possiblyTruncated` and `moved`, lines the stops up by their texts, and prints an `added`, `removed` or `changed` line (with `before` and `after`) for each stop that differs, then `same` or `different` with the counts. `--ring` compares the ring too. `--words` leaves out `moved`, which can differ after a scroll. Exit 0 the same, 1 different, 2 a file that cannot be read or holds no walk. Walk both times on the same screen with the same `--max-moves`. Report what differs; whether it is better is for the user to judge.
 
 In GitHub Actions, TalkOver's repo is also an action that walks and compares with a known-good walk in one step: https://jeltehomminga.github.io/talkover/recipes/ci/ has a whole workflow.
+
+## On Android
+
+Early: it walks an Android emulator with real TalkBack, and was tried on Android 17 only. It needs TalkOver 0.13.0 or later (`talkover --version`; 0.12.0 can do it too, but needs `--udid` or `--android` on every command), the Android SDK and a JDK 17 or later, and no Xcode.
+
+When no simulator is booted and one emulator runs, a plain `talkover doctor` or `talkover walk` goes to that emulator, also when you meant iOS. stderr then says `No simulator is booted: using the Android emulator emulator-5554.`
+
+When a simulator is booted too, a plain command is for iOS. Then give every `doctor` and `walk` the option `--udid <serial>`, with the serial that `adb devices` shows. Do the same when several emulators run: without it, the command exits 2 and lists them. TalkOver never takes a phone by itself: that needs its serial, or `--android` when it is the one device connected. A serial that does not start with `emulator-` has to be connected, or needs `--android` too.
+
+1. Ask the user which emulator to use, and whether you may walk it, also when TalkOver finds it by itself. Say what a walk does there: TalkBack is on and speaks aloud (`--silent` leaves the voice out), and a small helper app is installed and is the device's speech engine until the walk ends. Then the settings go back as they were; the helper stays installed, switched off.
+2. `talkover doctor` says what is missing. When it talks about Xcode or a simulator, TalkOver found no emulator: `talkover doctor --android` then checks the SDK and the device. When an earlier walk was broken off, it also puts the device's settings back.
+3. Open the app on the screen to read. A walk does not start it.
+4. `talkover walk --max-moves 30 --out "$TMPDIR/talkover-walk.jsonl"`
+
+The lines and the exit codes are as on iOS, except:
+
+- A walk ends only with `stayed`, `limit` or `error`.
+- `utterance` has all texts of a stop, with `. ` between them, and `texts` has each on its own.
+- `notReached` can also name groups and elements that are partly off the screen. Look at the screen before you say that TalkBack missed one.
+- A row can lack its place in the list, such as "4 of 28", because TalkBack came on after the app drew the row. That is not a mistake in the app. To be sure, ask the user to turn TalkBack on, open the app again, and walk.
+- `audit`, `tree`, `turn`, `--max-repeats` and `--max-silent` do not exist.
+
+More: https://jeltehomminga.github.io/talkover/android/.
 
 ## Cautions
 
