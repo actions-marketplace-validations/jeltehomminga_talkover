@@ -88,7 +88,7 @@ Other ways to install, and every command, such as Apple's accessibility audit fo
 - **Node 24 or later**, for `npx` and the JavaScript API. Homebrew needs no Node.
 - **Nothing in your app:** no source code, no library, no change. Tried on both with the Settings app, React Native with Expo, and [Flutter](https://jeltehomminga.github.io/talkover/recipes/flutter/#what-is-different-on-flutter), on Android one screen of it. An app in SwiftUI, UIKit, Jetpack Compose or Android's own views was [not tried yet](https://jeltehomminga.github.io/talkover/faq/#which-frameworks-does-it-work-with).
 
-It plays aloud. You can mute the Mac: the walk gives the same text. On Android, `--silent` leaves the voice out. A walk can miss elements and still end as normal, on Android also in the middle of a screen, without a warning: compare the list with the screen. On Android it can also leave out words, such as "4 of 28" in a list. More: [Limits](https://jeltehomminga.github.io/talkover/limits/).
+It plays aloud. You can mute the Mac: the walk gives the same text. On Android, `--silent` leaves the voice out. A walk can miss elements and still end as normal, and it does not name all of them: compare the list with the screen. On Android it can also leave out words, such as "4 of 28" in a list. More: [Limits](https://jeltehomminga.github.io/talkover/limits/).
 
 ## What you get
 
@@ -128,7 +128,7 @@ console.log(stops.map((stop) => stop.utterance));
 
 ## Use it in CI
 
-`talkover diff` compares the stops of two walks and needs no simulator or emulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.13.1` walks an iOS app and compares in one step, with a summary on the job's page. GitHub's Apple silicon Macs cannot run an Android emulator, so for Android, walk and compare on your own Mac: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
+`talkover diff` compares the stops of two walks and needs no simulator or emulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.14.0` walks an iOS app and compares in one step, with a summary on the job's page. GitHub's Apple silicon Macs cannot run an Android emulator, so for Android, walk and compare on your own Mac: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
 
 ## Hear it
 
