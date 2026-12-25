@@ -125,6 +125,19 @@ warm_up() {
   done
 }
 
+# Right after an install Android may not know the helper yet, and then takes it out of the list for good. Only the
+# helper goes back in: a person can have turned TalkBack off.
+again() {
+  list=$(get enabled_accessibility_services) || return
+  case $list in
+    *$helper/*) return ;;
+    null | '') list=$helper/$helper.Reader ;;
+    *) list=$list:$helper/$helper.Reader ;;
+  esac
+  put enabled_accessibility_services "$list"
+  put accessibility_enabled 1
+}
+
 # Each line of input: a question for the helper in four words, then the events of a swipe that has to go first, or
 # nothing. After each answer comes a line with a dot.
 exec 3>&1
@@ -137,7 +150,17 @@ exec 3>&1
     esac
   fi
   [ $question != voice ] || n=${engine:-null}
-  if [ $question = off ]; then echo '{"type":"off"}' >&3; else ask $question $n $touch $most >&3; fi
+  case $question in
+    off) echo '{"type":"off"}' >&3 ;;
+    about | on) # before the first swipe
+      said=$(ask $question)
+      printf '%s\n' "$said" >&3
+      case $said in
+        *'"android"'* | *'"on"'*) ;;
+        *) again ;;
+      esac ;;
+    *) ask $question $n $touch $most >&3 ;;
+  esac
   echo . >&3
 done; } | uinput - > /dev/null
 [ -e $old ] || save # something emptied the folder during the walk

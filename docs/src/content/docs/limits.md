@@ -50,9 +50,9 @@ This part is about Android. [What can go wrong](/talkover/android/#what-can-go-w
 
 - **A place in a list, such as "4 of 28", can be missing.** Some lists give a row its place only when TalkBack was on before the row was drawn, and a walk turns TalkBack on while your app is open. Turn TalkBack on yourself, open your app again and walk, before you call it a mistake.
 - **The words depend on where TalkBack comes from**, as for a person: "In list" is said only on the way into a list.
-- **A walk can skip elements in the middle** and still end with `stayed` and exit code 0. It was seen once in four walks of a Flutter screen, right after the first start of the app, on a very busy Mac. `notReached` does not name what lies between the first and the last stop. Compare the list with the screen, and walk again.
+- **A walk can go past an element in the middle** and still end with `stayed` and exit code 0. `notReached` names it in `between` only when that is sure, and not when something moved or a stop has no `ring`. Compare the list with the screen, and walk again.
 - **A walk can end too early** in a list whose rows come round again, or on a screen that TalkBack reads in another order than the app built it.
-- **On a very slow device**, words can be missing or come in the next line.
+- **On a very slow device**, words can be missing, also the name of an element, or come in the next line, or the walk ends with an error. Walk again before you call a missing name a mistake.
 - **Something that comes over your app**, such as a question for a permission, ends the walk with an error.
 
 ## What the lines cannot tell

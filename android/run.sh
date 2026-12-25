@@ -15,6 +15,8 @@ source "$here/adb.zsh"
 oldest=12 # of Android: the first with the shell tool uinput
 tried=17
 talkback=com.google.android.marvin.talkback
+helper_limit=60   # seconds for the helper to answer after it was turned on: on a new, very busy emulator it took 17
+talkback_limit=90 # seconds for TalkBack to come on after that: there it took 48
 page=https://jeltehomminga.github.io/talkover/android/
 usage="Usage: $0 walk [--udid <serial>] [--bundle-id <package>] [--max-steps n] [--pause seconds] [--pictures folder] [--silent] [--out file]
        $0 doctor [--udid <serial>]
@@ -126,6 +128,7 @@ put_back() {
   [[ $went == back ]]
 }
 elsewhere="A run from another Mac or another user is up on this device."
+automation="A program that reads the screen through UiAutomation can be the cause, such as uiautomator, Appium or Maestro."
 
 doctor() {
   local -a failed devices
@@ -296,8 +299,8 @@ line() {
     elif .type == "end" and .reason != "error" then
       "The walk ended: " + {stayed: "TalkBack did not go on, so it is at the last element",
         limit: "it made all the moves it was allowed"}[.reason] + " (\(.reason))."
-      + if .notReached then .notReached as {$before, $after}
-          | "\nThe app shows elements that TalkBack was not on: \($before | length) above the first stop and \($after | length) below the last (\($before + $after | .[:3] | map("\"\(.label | clean)\"") | join(", "))). \($page)"
+      + if .notReached then .notReached as {$before, $after, $between}
+          | "\nThe app shows elements that TalkBack was not on: \($before | length) above the first stop, \($between | length) between or beside the stops and \($after | length) below the last (\($before + $between + $after | .[:3] | map("\"\(.label | clean)\"") | join(", "))). \($page)"
         else "" end
     else empty end' <<< "$text")
   [[ -z $text ]] || print -r -- "$text" 2> /dev/null || stopped="The lines could not be written."
@@ -328,9 +331,9 @@ ask() {
 
 # Asks, and reads the answer: $n the number of notes so far, $moved, $out when TalkBack left the app, $away when the
 # app is not in front any more, $round when TalkBack went round to where it started, and the $fields of a line. $late
-# has the fields of an element that TalkBack came to after the last answer. An error goes to $broken.
+# has the fields of each element that TalkBack came to after the last answer. An error goes to $broken.
 listen() { # the question, whether a swipe goes first, the swipe
-  local up explored off away turned try
+  local up explored off away turned try text
   local -a all=()
   for try in 1 2 3; do
     ask "$1 $n $2 4000 $3" || {
@@ -341,9 +344,10 @@ listen() { # the question, whether a swipe goes first, the swipe
     {
       read -r off now up explored moved out round away turned
       IFS= read -r fields
-      IFS= read -r late
+      late=()
+      while IFS= read -r text; do late+=("$text"); done
     } <<< "$(print -rl -- $all | jq -Rnr --arg app "$front" --arg touch $2 --argjson index $index --argjson rotation $rotation \
-      --argjson density $density '
+      --argjson density $density --argjson moves $moves '
       def dp: . / $density * 100 | round / 100;
       def last_of($type): map(select(.type == $type)) | last;
       # Of the notes about one element.
@@ -361,7 +365,7 @@ listen() { # the question, whether a swipe goes first, the swipe
       | $notes[$from:] as $own | ($own | last_of("focus")) as $focus
       | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100)) as $fields
       | (if $touch == "touch" then $notes[:$from] else [] end) as $earlier
-      | ($earlier | map(.type == "focus" and .same != true) | rindex(true)) as $moved_late
+      | ($earlier | map(.type == "focus" and .same != true) | indices(true)) as $moved_late
       | ([($notes | last_of("off") != null), ($now.n // -1), ($notes | last_of("up") != null),
           ($notes | last_of("explore") != null), $fields.moved, ($fields.moved and $focus.package != $app),
           # From the first element to itself: there is no other one.
@@ -369,7 +373,13 @@ listen() { # the question, whether a swipe goes first, the swipe
             or $index <= 1 and $focus != null and all($own[]; .type != "focus" or .same == true)), ($now.front != null and $now.front != $app),
           ($now.rotation != null and $now.rotation != $rotation)] | map(tostring | gsub("\\s"; "")) | join(" ")),
       ($fields | tojson),
-      (if $moved_late == null then "" else $earlier[$moved_late:] | select(.[0].package == $app) | fields(0) | tojson end)')"
+      ([range($moved_late | length) as $i | $earlier[$moved_late[$i]:$moved_late[$i + 1]]
+          # After the first element another app counts too: a move back can go to a button of the system.
+          | select(.[0].package == $app or $moves == 1) | fields(0)] as $late
+        | range($late | length) as $i | $late[$i]
+        # The app scrolled, and Android named the element once more at its new place: that is not a second one.
+        | select(.utterance or $i + 1 == ($late | length) or (.ring | [.width, .height]?) != ($late[$i + 1].ring | [.width, .height]?))
+        | tojson)')"
     [[ $now == (-1|<->) ]] || now=-1
     [[ $off == true || $explored == true ]] && break
     # Without the last line it took too long. The same notes come again with the next answer.
@@ -379,7 +389,7 @@ listen() { # the question, whether a swipe goes first, the swipe
     [[ $2 == touch ]] || sleep 1
   done
   if [[ $off == true ]]; then
-    broken="TalkBack went off, so no swipe was made. A program that reads the screen through UiAutomation turns it off, such as uiautomator, Appium or Maestro."
+    broken="TalkBack is not on any more, or gave no answer, so no swipe was made. $automation"
   elif ((now < 0)); then
     broken="The helper on the device gave no answer in time."
   elif ((now < n)); then
@@ -397,9 +407,13 @@ listen() { # the question, whether a swipe goes first, the swipe
   [[ -z $broken ]]
 }
 
+may_go_on() {
+  [[ $sysparams[ppid] == $PPID ]] || stopped="The walk was stopped." # our caller is gone
+  [[ -z $stopped ]]
+}
+
 swipe() { # forward or back, and the question after it
-  [[ -z $stopped ]] || return 1
-  [[ $sysparams[ppid] == $PPID ]] || { stopped="The walk was stopped."; return 1; } # our caller is gone
+  may_go_on || return 1
   ((index)) && sleep $option[--pause] # not on the way to the first element
   listen ${2:-wait} touch "$swipes[$1]"
 }
@@ -441,19 +455,27 @@ step() { # the fields of a line
 
 # Walks, and leaves the reason of the end in $reason; 1 after an error, with why in $broken or $stopped.
 walk() {
-  local back still=0 moves=0 stays=0 ready first_out= rtl
+  local back still=0 stays=0 ready first_out= none on rtl
   read -r -t 60 -u 6 ready
   [[ $ready != busy ]] || { broken="$elsewhere"; return 1; }
   [[ $ready == ready ]] || { broken="TalkBack could not be turned on."; return 1; }
   # The question of `about` has no use for the other words of the line.
-  for back in {1..40}; do
-    [[ -z $stopped ]] || return 1
+  for ((back = SECONDS + helper_limit; 1; )); do
+    may_go_on || return 1
     ask "about - - -" || { broken="The connection with the device broke off."; return 1; }
     about=$(print -rl -- $answer | jq -Rrc 'fromjson? | select(.android)')
     [[ -n $about ]] && break
+    ((SECONDS < back)) || { broken="The helper did not come on within $helper_limit seconds. $automation"; return 1; }
     sleep 0.25
   done
-  [[ -n $about ]] || { broken="The helper did not come on."; return 1; }
+  # The helper can be there long before TalkBack. Only asked, never turned on again: that would hide a TalkBack that ends.
+  for ((back = SECONDS + talkback_limit; 1; )); do
+    may_go_on || return 1
+    ask "on - - -" || { broken="The connection with the device broke off."; return 1; }
+    [[ $answer == *'"on":true'* ]] && break
+    ((SECONDS < back)) || { broken="TalkBack did not come on within $talkback_limit seconds. $automation"; return 1; }
+    sleep 0.25
+  done
   { read -r density; read -r rotation; read -r rtl; } <<< "$(jq -r '.density, .rotation, .rtl' <<< "$about")"
   [[ $density =~ '^[0-9]+(\.[0-9]+)?$' && $rotation == [0-3] ]] || { broken="The helper gave an answer that cannot be read."; return 1; }
   swipes=(forward "$(events 2500 7500)" back "$(events 7500 2500)")
@@ -472,7 +494,7 @@ walk() {
   for ((back = 0; still < 2; back++)); do
     ((back < 200)) || { broken="TalkBack did not come to a first element in 200 moves back."; return 1; }
     swipe back || return 1
-    [[ -z $late ]] || first=$late first_out=false still=0 # where TalkBack was when this move began
+    (($#late)) && first=$late[-1] first_out=false still=0 # where TalkBack was when this move began
     [[ $moved == true ]] && first=$fields first_out=$out
     if [[ $moved == true && $round == false ]]; then # it is not there yet
       still=0
@@ -480,7 +502,16 @@ walk() {
     fi
     ((still += 1))
     ((still < 2)) || break
-    swipe forward && swipe back || return 1
+    swipe forward || return 1
+    # TalkBack can come on without an element, and then this move brings it to one. It has to go on and back again too:
+    # a second move back from the first element would go round to the last.
+    none=
+    [[ -z $first && $moved == true ]] && none=yes first=$fields first_out=$out
+    swipe back || return 1
+    if [[ -n $none ]]; then
+      still=0
+      [[ $moved == true ]] || { swipe forward && swipe back || return 1; }
+    fi
     [[ $moved == true ]] && first=$fields first_out=$out
   done
   [[ -n $first ]] || { broken="TalkBack came to no element."; return 1; }
@@ -492,11 +523,29 @@ walk() {
   while ((moves < option[--max-moves])); do
     ((moves += 1))
     if ((stays)); then swipe forward round; else swipe forward; fi || return 1
-    if [[ -n $late ]]; then
-      stays=0
-      pictures= step step "$late" # the screen already shows the next element
-      last=$late
+    # The last swipe of the way to the first element came in after its time, and took TalkBack round to the last one.
+    # Not when the app drew the first element once more, there or a little further on, and not when this move went on to
+    # a new element: then the app had put TalkBack further on. From the last element there is nothing to go on to.
+    if (($#late && moves == 1)); then
+      [[ $moved == true && $out == false ]] && on=true || on=false
+      if jq -e --argjson late "$late[-1]" --argjson on $on '.ring and $late.ring and ([.ring, $late.ring | [.width, .height]] | .[0] == .[1]) and
+        ((.utterance == $late.utterance and $on) or ($late.utterance == null or .utterance == $late.utterance) and
+          ((.ring.x - $late.ring.x | fabs) < .ring.width / 2 and (.ring.y - $late.ring.y | fabs) < .ring.height / 2))' <<< "$first" > /dev/null; then
+        late=()
+      elif [[ $moved != true || $out == true ]] || jq -e --argjson now "$fields" '.ring and .ring == $now.ring' <<< "$first" > /dev/null ||
+        # But below the last row that shows, a list can go on. Then something lies between the first element and that row.
+        jq -nRe --argjson late "$late[-1]" --argjson first "$first" --argjson density $density '$first.ring and $late.ring and
+          any(inputs | fromjson? | .frame | map_values(. / $density); .y + 0.1 > $first.ring.y + $first.ring.height
+            and .y + .height < $late.ring.y + 0.1)' "$run/above" > /dev/null; then
+        broken="TalkBack left the first element by itself: the device was slow. Walk again."
+        return 1
+      fi
     fi
+    for back in $late; do
+      stays=0
+      pictures= step step "$back" # the screen already shows the next element
+      last=$back
+    done
     # After the last element TalkBack stands still once, and the next move goes round to the first one.
     [[ $moved == true && ($out == true || $round == true) ]] && { reason=stayed; return; }
     if [[ $moved == true ]]; then
@@ -515,7 +564,8 @@ walk() {
 
 runner=$(sed -n 's/.*static let version = "\(.*\)"/\1/p' "${here:h}/ios/TalkOverRunner/Run.swift")
 typeset -A swipes
-n=0 index=0 shots=0 started=0 reason= broken= first= last= late= density=1 rotation=0
+late=()
+n=0 index=0 moves=0 shots=0 started=0 reason= broken= first= last= density=1 rotation=0
 : > "$run/above" > "$run/below" > "$run/heard"
 walk
 [[ $reason == stayed ]] && ask "tree $front - -" && print -rl -- $answer > "$run/below"
@@ -535,13 +585,36 @@ if ((started)); then
   end=$(jq -nc --arg reason "$reason" --arg message "$message" --argjson steps $index --argjson density $density \
     --rawfile above "$run/above" --rawfile below "$run/below" --slurpfile heard "$run/heard" \
     --argjson first "${first:-null}" --argjson last "${last:-${first:-null}}" '
-    def missed($tree; at): [$tree | split("\n")[] | fromjson? | .frame |= map_values(. / $density * 100 | round / 100)
+    def elements($tree): [$tree | split("\n")[] | fromjson? | .frame |= map_values(. / $density * 100 | round / 100)];
+    def missed($tree; at): [elements($tree)[]
       | .label as $label | select((.frame | at) and all($heard[].utterance // ""; contains($label) | not))];
+    # Neither above the first stop nor below the last. A false warning is worse than a miss, so in doubt an element is
+    # left out, and all of them when a tree or a stop shows that something moved.
+    def letters: ascii_downcase | [scan("[\\p{L}\\p{N}]+")] | add // "";
+    def only_ones($tree): elements($tree) | group_by(.label | letters) | map(select(length == 1)[0])
+      | INDEX(.label | letters) | del(.[""]);
+    # By more than what rounding to dp makes of two rows without a gap.
+    def touches($b): .x + 0.1 < $b.x + $b.width and $b.x + 0.1 < .x + .width
+      and .y + 0.1 < $b.y + $b.height and $b.y + 0.1 < .y + .height;
+    def between: [$heard[] | {ring, said: (.utterance // "" | letters)}] as $stops
+      | only_ones($above) as $then | only_ones($below) as $now
+      | if any($stops[]; .ring == null) or any($then | to_entries[]; . as {$key, $value}
+          | $now[$key] != null and $now[$key].frame != $value.frame) then [] else
+        # The labels that a stop said and that are where it is: "milk" in "remove milk" is not the text Milk beside it.
+        [$stops[] | . as $stop | .own = [$then | to_entries[] | select((.key as $key | $stop.said | contains($key))
+          and (.value.frame | touches($stop.ring))) | .key]] as $stops
+      | if any($stops[]; .said as $said | .own == [] and any($then | keys[]; . as $key | $said | startswith($key))) then [] else
+        [$then | to_entries[] | . as {$key, $value} | select($now[$key] == $value
+          and $value.frame.y + $value.frame.height > $first.ring.y and $value.frame.y < $last.ring.y + $last.ring.height
+          and all($stops[]; (.ring | touches($value.frame) | not)
+            and (reduce (.own[] | select(contains($key))) as $own (.said; split($own) | join(" ")) | contains($key) | not))) | $value]
+        | sort_by(.frame.y, .frame.x) end end;
     {type: "end", schemaVersion: 1}
     + if $message != "" then {reason: "error", message: $message, steps: $steps} else {reason: $reason, steps: $steps}
       + ({before: (if $first.ring then missed($above; .y + .height <= $first.ring.y) else [] end),
           after: (if $last.ring then missed($below; .y >= $last.ring.y + $last.ring.height) else [] end)}
-        | if .before + .after == [] then {} else {notReached: .} end) end' 2>> "$log")
+        + (between | if . == [] then {} else {between: .} end)
+        | if .before + .after + .between == [] then {} else {notReached: .} end) end' 2>> "$log")
   [[ -n $end ]] || stopped="The last line could not be made."
   line "$end"
   message=${stopped:-$broken}

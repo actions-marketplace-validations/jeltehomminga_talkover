@@ -85,10 +85,10 @@ Other ways to install, and every command, such as Apple's accessibility audit fo
 - **A Mac**, with your app open in a simulator or an emulator. It does not run on an iPhone, and no Android phone was tried.
 - **For iOS:** Xcode 27.2 or 27.3, and a simulator with iOS 27.2. TalkOver refuses older versions; newer ones were not tried.
 - **For Android:** the Android SDK, a JDK 17 or later, and an emulator with Google's TalkBack, which images with Google Play have. No Xcode. Only Android 17 was tried. [More on Android](https://jeltehomminga.github.io/talkover/android/).
-- **Node 24 or later**, for `npx` and the JavaScript API. Homebrew needs no Node.
+- **Node 24 or later**, for `npx` and the JavaScript API, or Bun: `bunx talkover walk`. Homebrew needs no Node.
 - **Nothing in your app:** no source code, no library, no change. Tried on both with the Settings app, React Native with Expo, and [Flutter](https://jeltehomminga.github.io/talkover/recipes/flutter/#what-is-different-on-flutter), on Android one screen of it. An app in SwiftUI, UIKit, Jetpack Compose or Android's own views was [not tried yet](https://jeltehomminga.github.io/talkover/faq/#which-frameworks-does-it-work-with).
 
-It plays aloud. You can mute the Mac: the walk gives the same text. On Android, `--silent` leaves the voice out. A walk can miss elements and still end as normal, on Android also in the middle of a screen, without a warning: compare the list with the screen. On Android it can also leave out words, such as "4 of 28" in a list. More: [Limits](https://jeltehomminga.github.io/talkover/limits/).
+It plays aloud. You can mute the Mac: the walk gives the same text. On Android, `--silent` leaves the voice out. A walk can miss elements and still end as normal, and it does not name all of them: compare the list with the screen. On Android it can also leave out words, such as "4 of 28" in a list. More: [Limits](https://jeltehomminga.github.io/talkover/limits/).
 
 ## What you get
 
@@ -128,7 +128,7 @@ console.log(stops.map((stop) => stop.utterance));
 
 ## Use it in CI
 
-`talkover diff` compares the stops of two walks and needs no simulator or emulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.13.1` walks an iOS app and compares in one step, with a summary on the job's page. GitHub's Apple silicon Macs cannot run an Android emulator, so for Android, walk and compare on your own Mac: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
+`talkover diff` compares the stops of two walks and needs no simulator or emulator. It exits 1 when a stop was added, removed or changed. In GitHub Actions, `uses: jeltehomminga/talkover@v0.14.0` walks an iOS app and compares in one step, with a summary on the job's page. GitHub's Apple silicon Macs cannot run an Android emulator, so for Android, walk and compare on your own Mac: [CI recipe](https://jeltehomminga.github.io/talkover/recipes/ci/).
 
 ## Hear it
 
@@ -175,7 +175,7 @@ Other agents that read Agent Skills can use the folder `skills/talkover/`. The [
 - [Android](https://jeltehomminga.github.io/talkover/android/): what a walk changes on the device and puts back, and what can go wrong
 - [JSON output](https://jeltehomminga.github.io/talkover/json-output/): every line and field
 - [JavaScript API](https://jeltehomminga.github.io/talkover/javascript-api/): `walk()` and `walkAll()` in a test
-- Recipes: [React Native](https://jeltehomminga.github.io/talkover/recipes/react-native/), [Flutter](https://jeltehomminga.github.io/talkover/recipes/flutter/), [SwiftUI](https://jeltehomminga.github.io/talkover/recipes/swiftui/) and [UIKit](https://jeltehomminga.github.io/talkover/recipes/uikit/) for iOS, [an AI agent](https://jeltehomminga.github.io/talkover/recipes/ai-agent/), [CI](https://jeltehomminga.github.io/talkover/recipes/ci/)
+- Recipes: [a customer journey](https://jeltehomminga.github.io/talkover/recipes/customer-journey/) over several screens, [React Native](https://jeltehomminga.github.io/talkover/recipes/react-native/), [Flutter](https://jeltehomminga.github.io/talkover/recipes/flutter/), [SwiftUI](https://jeltehomminga.github.io/talkover/recipes/swiftui/) and [UIKit](https://jeltehomminga.github.io/talkover/recipes/uikit/) for iOS, [an AI agent](https://jeltehomminga.github.io/talkover/recipes/ai-agent/), [CI](https://jeltehomminga.github.io/talkover/recipes/ci/)
 - [EN 301 549](https://jeltehomminga.github.io/talkover/en-301-549/): what a transcript is evidence for
 - [Limits](https://jeltehomminga.github.io/talkover/limits/), [FAQ](https://jeltehomminga.github.io/talkover/faq/) and [the accessibility of the site](https://jeltehomminga.github.io/talkover/accessibility/)
 
