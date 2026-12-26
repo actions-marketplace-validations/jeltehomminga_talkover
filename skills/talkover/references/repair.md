@@ -2,7 +2,7 @@
 
 ## Compare two walks
 
-`talkover diff <before.jsonl> <after.jsonl>` compares the stops of two walks, from iOS or from Android, and needs no simulator and no emulator. Compare walks of one platform: VoiceOver and TalkBack use other words for the same element. Walk both times on the same screen with the same `--max-moves`.
+`talkover diff <before.jsonl> <after.jsonl>` compares the stops of two walks, from iOS or from Android, and needs no simulator and no emulator. Compare walks of one platform: VoiceOver and TalkBack use other words for the same element. Walk both times on the same screen with the same `--max-steps`.
 
 - It compares `utterance`, `possiblyTruncated` and `moved`, and lines the stops up by their texts. It prints an `added`, `removed` or `changed` line (with `before` and `after`) for each stop that differs, then `same` or `different` with the counts.
 - `--ring` compares the ring too. `--words` leaves out `moved`, which can differ after a scroll.
@@ -14,7 +14,7 @@
 ## Repair it, and show it
 
 1. **Walk** the screen, and keep the lines, with `talkover-before` in both paths. Before you call a stop a mistake in the app, check in the reference whether the walk can cause it. The user decides which stops to change.
-2. **Find the element in the code by its words.** The label comes first, then the role and the hint: for `Remove milk Button` on iOS, or `Remove milk. Button. Double-tap to activate` on Android, search the code and its translations for `Remove milk`. For a stop without a name, look at its picture, and search for the words of the stops around it: `jq -c 'select(.index == 3)' <file>` gives its `picture` and `ring`. On iOS, `talkover tree` can give its `testID`: see the reference.
+2. **Find the element in the code by its words.** The label comes first, then the role and the hint: for `Remove milk Button` on iOS, or `Remove milk. Button. Double-tap to activate` on Android, search the code and its translations for `Remove milk`. For a stop without a name, look at its picture, and search for the words of the stops around it: `jq -a -c 'select(.index == 3)' <file>` gives its `picture` and `ring`. On iOS, `talkover tree` can give its `testID`: see the reference.
 3. **Change it** after the walk has ended. For a new name, take the words that the app already uses for the same action, without the role.
 4. **Build** and install the app with the project's own commands, and make sure that the new build is what runs.
 5. **Open the same screen**, with the same content, scrolled the same. An install stops the app, and a plain start opens its first screen: when yours is another one, [journey.md](journey.md) says how to get there.
