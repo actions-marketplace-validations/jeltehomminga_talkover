@@ -30,7 +30,8 @@ import org.json.JSONObject;
  * <pre>
  *   about                         the versions, the screen, whether it reads from right to left, and the notes so far
  *   on                            whether TalkBack is on and takes the touches, so that no swipe reaches the app
- *   wait n touch|start most       waits until TalkBack is done, then the notes after number n and a `now` line
+ *   wait n touch|start most       waits until TalkBack is done, then the notes after number n and a `now` line; with
+ *                                 `more` in it TalkBack is not done, and the same question has to come again
  *   round n touch|start most      the same; `now` also says whether the last move went round to the start
  *   tree package                  the elements with a label that the package shows; where TalkBack is now is the start
  *   voice engine                  from now on, say the texts aloud with that engine
@@ -81,15 +82,26 @@ public final class Reader extends AccessibilityService {
   }
 
   private JSONObject focus(AccessibilityEvent event) throws JSONException {
-    JSONObject note = new JSONObject().put("package", String.valueOf(event.getPackageName()));
+    JSONObject note = new JSONObject().put("package", String.valueOf(event.getPackageName()))
+        .put("made", event.getEventTime()); // this service can hear of it later than TalkBack
     AccessibilityNodeInfo node = event.getSource();
     if (node == null) return note.put("frame", JSONObject.NULL);
     JSONObject frame = frame(node);
     boolean same = node.equals(here) && frame.toString().equals(frame(here).toString());
-    note.put("frame", frame).put("same", same);
+    note.put("frame", frame).put("same", same).put("view", node.equals(here))
+        .put("element", node.equals(here) && sameWords(node, here, same));
     if (!same) before = here; // Android can name an element twice in one move
     here = node;
     return note;
+  }
+
+  /**
+   * A list uses a view again for another row. Only the words at hand: a question to the app would hold up the notes. An
+   * element without any, such as a row with its words in its children, counts as another one at another place.
+   */
+  private static boolean sameWords(AccessibilityNodeInfo a, AccessibilityNodeInfo b, boolean samePlace) {
+    String words = a.getText() + "\n" + a.getContentDescription();
+    return words.equals(b.getText() + "\n" + b.getContentDescription()) && (samePlace || !words.equals("null\nnull"));
   }
 
   private static JSONObject frame(AccessibilityNodeInfo node) throws JSONException {
@@ -105,7 +117,10 @@ public final class Reader extends AccessibilityService {
 
   private static String words(AccessibilityNodeInfo node) {
     if (node == null) return "";
-    StringBuilder words = new StringBuilder(node.getText() + "\n" + node.getContentDescription() + "\n");
+    StringBuilder words = new StringBuilder();
+    for (CharSequence some : new CharSequence[] {node.getText(), node.getContentDescription(), node.getHintText()}) {
+      words.append(some == null ? "" : some).append('\n'); // Flutter gives the name of a text field as its hint
+    }
     for (int i = 0; i < node.getChildCount(); i++) words.append(words(node.getChild(i)));
     return words.toString();
   }
@@ -166,12 +181,17 @@ public final class Reader extends AccessibilityService {
       }
       case "wait", "round" -> {
         int n = Integer.parseInt(args[1]);
-        Notes.settle(n, args[2].equals("touch"), Long.parseLong(args[3]));
+        boolean touch = args[2].equals("touch");
+        long end = SystemClock.uptimeMillis() + Long.parseLong(args[3]);
+        Notes.settle(n, touch, end - SystemClock.uptimeMillis(), 0);
+        long least;
+        while ((least = Notes.patience(Notes.move(n, touch), () -> words(here))) > 0
+            && Notes.settle(n, touch, end - SystemClock.uptimeMillis(), least)) {}
         ArrayList<JSONObject> notes = Notes.after(n);
         for (JSONObject note : notes) out.println(note);
         out.println(new JSONObject().put("type", "now").put("at", SystemClock.uptimeMillis()).put("n", Math.min(n, Notes.count()) + notes.size())
             .put("round", args[0].equals("round") && (atStart() || wentBack())).put("rotation", rotation())
-            .put("front", front()));
+            .put("front", front()).put("more", least > 0));
       }
       case "tree" -> {
         start = here;
