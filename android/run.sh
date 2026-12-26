@@ -333,21 +333,30 @@ ask() {
 # app is not in front any more, $round when TalkBack went round to where it started, and the $fields of a line. $late
 # has the fields of each element that TalkBack came to after the last answer. An error goes to $broken.
 listen() { # the question, whether a swipe goes first, the swipe
-  local up explored off away turned try text
+  local up explored off away turned try text lost longer=0
   local -a all=()
-  for try in 1 2 3; do
+  for ((try = 0; try < 3; try++)); do
     ask "$1 $n $2 4000 $3" || {
       broken="The connection with the device broke off."
       return 1
     }
     all+=($answer)
+    # Android breaks off an answer after 5 seconds, and a slow TalkBack can need longer for the name of an element. Not
+    # without an end: an app can make its element anew again and again.
+    if [[ $answer == *'"more":true'* && longer -lt 4 ]] && may_go_on; then
+      ((longer += 1, try = -1))
+      all=()
+      set -- "$1" "$2" ""
+      continue
+    fi
     {
       read -r off now up explored moved out round away turned
       IFS= read -r fields
+      IFS= read -r lost
       late=()
       while IFS= read -r text; do late+=("$text"); done
     } <<< "$(print -rl -- $all | jq -Rnr --arg app "$front" --arg touch $2 --argjson index $index --argjson rotation $rotation \
-      --argjson density $density --argjson moves $moves '
+      --argjson density $density --argjson moves $moves --argjson last "${last:-${first:-null}}" '
       def dp: . / $density * 100 | round / 100;
       def last_of($type): map(select(.type == $type)) | last;
       # Of the notes about one element.
@@ -362,10 +371,18 @@ listen() { # the question, whether a swipe goes first, the swipe
       | ($notes | last_of("now")) as $now | ($notes | last_of("down")) as $down
       # What came before the swipe belongs to the element before; at the start only the words of the element count.
       | ($notes | map(.type) | rindex(if $touch == "touch" then "down" else "focus" end) // 0) as $from
-      | $notes[$from:] as $own | ($own | last_of("focus")) as $focus
-      | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100)) as $fields
       | (if $touch == "touch" then $notes[:$from] else [] end) as $earlier
-      | ($earlier | map(.type == "focus" and .same != true) | indices(true)) as $moved_late
+      # The element of before that was drawn again, at another place too, is not one more. On the way to the first
+      # element its new place counts.
+      | ($earlier | map(.type == "focus" and .same != true and (.element != true or $moves == 0)) | indices(true)) as $moved_late
+      | $notes[$from:] as $since | ($since | map(.type == "focus" and .element != true) | index(true)) as $new
+      # So do words that come after the finger, but before TalkBack went on. When the line of that element is out, they
+      # are in no line; an element that came late still gets them.
+      | ($since[:$new // if $moved_late == [] then 0 else null end]
+          | map(select(.type == "speech" and ($new == null or .at < ($since[$new].made // 0))))) as $behind
+      | ($since - $behind) as $own
+      | ($own | last_of("focus")) as $focus
+      | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100)) as $fields
       | ([($notes | last_of("off") != null), ($now.n // -1), ($notes | last_of("up") != null),
           ($notes | last_of("explore") != null), $fields.moved, ($fields.moved and $focus.package != $app),
           # From the first element to itself: there is no other one.
@@ -373,13 +390,15 @@ listen() { # the question, whether a swipe goes first, the swipe
             or $index <= 1 and $focus != null and all($own[]; .type != "focus" or .same == true)), ($now.front != null and $now.front != $app),
           ($now.rotation != null and $now.rotation != $rotation)] | map(tostring | gsub("\\s"; "")) | join(" ")),
       ($fields | tojson),
+      ($earlier[:$moved_late[0]] + if $moved_late == [] then $behind else [] end | map(select(.type == "speech") | .text
+          | select(test("\\S") and (. as $text | $last.utterance // "" | contains($text) | not)) | tojson) | join(", ")),
       ([range($moved_late | length) as $i | $earlier[$moved_late[$i]:$moved_late[$i + 1]]
+            + if $i + 1 == ($moved_late | length) then $behind else [] end
           # After the first element another app counts too: a move back can go to a button of the system.
-          | select(.[0].package == $app or $moves == 1) | fields(0)] as $late
-        | range($late | length) as $i | $late[$i]
-        # The app scrolled, and Android named the element once more at its new place: that is not a second one.
-        | select(.utterance or $i + 1 == ($late | length) or (.ring | [.width, .height]?) != ($late[$i + 1].ring | [.width, .height]?))
-        | tojson)')"
+          | select(.[0].package == $app or $moves == 1)] as $late
+        | range($late | length) as $i | ($late[$i] | fields(0))
+        # A row with its words in its children, that was drawn again before or after TalkBack said them.
+        | select(.utterance or ($late[$i][0].view != true or $moves == 0) and $late[$i + 1][0].view != true) | tojson)')"
     [[ $now == (-1|<->) ]] || now=-1
     [[ $off == true || $explored == true ]] && break
     # Without the last line it took too long. The same notes come again with the next answer.
@@ -404,6 +423,7 @@ listen() { # the question, whether a swipe goes first, the swipe
     broken="TalkBack is not in $front: something else is over it."
   fi
   n=$now
+  [[ -z $lost ]] || ((! index)) || say "After step $index TalkBack also said $lost, too late for its line. No line has these words."
   [[ -z $broken ]]
 }
 
@@ -416,6 +436,16 @@ swipe() { # forward or back, and the question after it
   may_go_on || return 1
   ((index)) && sleep $option[--pause] # not on the way to the first element
   listen ${2:-wait} touch "$swipes[$1]"
+}
+
+# Whether the element that TalkBack is on comes right after the first one: it goes back to see that, on again, and
+# makes the last move once more.
+after_first() {
+  local -a kept_late=("${late[@]}")
+  swipe back || return 1
+  jq -e --argjson now "$fields" '.ring and .ring == $now.ring and .utterance and .utterance == $now.utterance' <<< "$first" > /dev/null || return 1
+  swipe forward && [[ $moved == true && $out == false ]] && swipe forward || return 1
+  late=("${kept_late[@]}" "${late[@]}")
 }
 
 # The events of one swipe over half the screen, in about 50 ms. The touchscreen does not turn with the display.
@@ -455,7 +485,7 @@ step() { # the fields of a line
 
 # Walks, and leaves the reason of the end in $reason; 1 after an error, with why in $broken or $stopped.
 walk() {
-  local back still=0 stays=0 ready first_out= none on rtl
+  local back still=0 stays=0 ready first_out= none rtl
   read -r -t 60 -u 6 ready
   [[ $ready != busy ]] || { broken="$elsewhere"; return 1; }
   [[ $ready == ready ]] || { broken="TalkBack could not be turned on."; return 1; }
@@ -508,6 +538,7 @@ walk() {
     none=
     [[ -z $first && $moved == true ]] && none=yes first=$fields first_out=$out
     swipe back || return 1
+    [[ -z $first ]] && (($#late)) && none=yes first=$late[-1] first_out=false # that move came in late
     if [[ -n $none ]]; then
       still=0
       [[ $moved == true ]] || { swipe forward && swipe back || return 1; }
@@ -524,20 +555,20 @@ walk() {
     ((moves += 1))
     if ((stays)); then swipe forward round; else swipe forward; fi || return 1
     # The last swipe of the way to the first element came in after its time, and took TalkBack round to the last one.
-    # Not when the app drew the first element once more, there or a little further on, and not when this move went on to
-    # a new element: then the app had put TalkBack further on. From the last element there is nothing to go on to.
+    # Not when this move went on to a new element: then the app had put TalkBack further on. From the last element there is
+    # nothing to go on to, but the second one can be the last. The first element that was drawn again is not in $late.
     if (($#late && moves == 1)); then
-      [[ $moved == true && $out == false ]] && on=true || on=false
-      if jq -e --argjson late "$late[-1]" --argjson on $on '.ring and $late.ring and ([.ring, $late.ring | [.width, .height]] | .[0] == .[1]) and
-        ((.utterance == $late.utterance and $on) or ($late.utterance == null or .utterance == $late.utterance) and
-          ((.ring.x - $late.ring.x | fabs) < .ring.width / 2 and (.ring.y - $late.ring.y | fabs) < .ring.height / 2))' <<< "$first" > /dev/null; then
+      # Only its place and its words tell it when TalkBack went away and came back, or when the app made it anew.
+      if jq -e --argjson late "$late[-1]" --argjson count $#late '.ring and $late.ring and ([.ring, $late.ring | [.width, .height]] | .[0] == .[1]) and
+        (if $late.utterance then .utterance == $late.utterance else $count > 1 or .ring == $late.ring end) and
+          (.ring.x - $late.ring.x | fabs) < .ring.width / 2 and (.ring.y - $late.ring.y | fabs) < .ring.height / 2' <<< "$first" > /dev/null; then
         late=()
-      elif [[ $moved != true || $out == true ]] || jq -e --argjson now "$fields" '.ring and .ring == $now.ring' <<< "$first" > /dev/null ||
+      elif if [[ $moved != true ]]; then ! after_first; else [[ $out == true ]] || jq -e --argjson now "$fields" '.ring and .ring == $now.ring' <<< "$first" > /dev/null ||
         # But below the last row that shows, a list can go on. Then something lies between the first element and that row.
         jq -nRe --argjson late "$late[-1]" --argjson first "$first" --argjson density $density '$first.ring and $late.ring and
           any(inputs | fromjson? | .frame | map_values(. / $density); .y + 0.1 > $first.ring.y + $first.ring.height
-            and .y + .height < $late.ring.y + 0.1)' "$run/above" > /dev/null; then
-        broken="TalkBack left the first element by itself: the device was slow. Walk again."
+            and .y + .height < $late.ring.y + 0.1)' "$run/above" > /dev/null; fi; then
+        broken=${broken:-TalkBack left the first element by itself: the device was slow. Walk again.}
         return 1
       fi
     fi
