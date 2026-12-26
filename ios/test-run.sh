@@ -13,6 +13,7 @@ work=$(mktemp -d)
 runner=$work/runner
 export FAKE=$work/fake # where the fakes keep their state
 export FAKE_MODE="" FAKE_STEPS=3
+unset TALKOVER_UDID
 A=AAAAAAAA-0000-0000-0000-00000000000A # booted, iOS 27.2
 B=BBBBBBBB-0000-0000-0000-00000000000B # booted, iOS 27.2
 C=CCCCCCCC-0000-0000-0000-00000000000C # booted, iOS 27.0
@@ -66,7 +67,32 @@ case "$2 $3${4:+ $4}" in
   "getenv "*) cat "$FAKE/ios" ;;
   "listapps "*) echo '{"com.example.app": {}, "com.example.behind": {}}' ;;
   "spawn "*" launchctl") # the app, a service that simctl does not list, an app behind, and one that ended
+    printf '70\t0\tcom.apple.SpringBoard\n'
     printf '%s\t0\tUIKitApplication:%s[6568][rb-legacy]\n' 47 com.example.app 47 com.example.service 4 com.example.behind - com.example.ended ;;
+  "spawn "*" log")
+    echo "$(date +%s) $*" >> "$FAKE/log-reads"
+    case $FAKE_MODE in
+      slow-boot*) [[ $* != *"--last boot"* ]] || sleep 3.1 ;; # as after days without a restart
+      slow-log) [[ ! -e $FAKE/opened ]] || sleep 3.1 ;;
+    esac
+    cat "$FAKE/links" 2> /dev/null ;;
+  "openurl "*) # SpringBoard's log, with the process number of the simulator's start that is up now
+    [[ $FAKE_MODE != no-app ]] || { echo "Simulator device failed to open $4." >&2; exit 115; }
+    printf '%s\n' "$#" "$4" > "$FAKE/opened"
+    now=$(date) question='[com.apple.SpringBoard:AlertItems] Received request to activate alertItem: <SBUserNotificationAlert: 0x1b; title: Openen met App?; source: lsd; pid: 9>'
+    case $FAKE_MODE in
+      asks) echo "$now Df SpringBoard[70:1] $question" >> "$FAKE/links" ;;
+      no-answer) ;;
+      other-opens) echo "$now Df SpringBoard[70:1] Received request to open \"com.example.behind\" with url \"x:<private>\" from lsd:9 on behalf of CoreSimulatorBr:7." >> "$FAKE/links" ;;
+      *) echo "$now $RANDOM Df SpringBoard[70:1] Received request to open \"com.example.app\" with url \"x:<private>\" from lsd:9 on behalf of CoreSimulatorBr:7." >> "$FAKE/links" ;;
+    esac ;;
+  "io "*" screenshot")
+    [[ $FAKE_MODE != no-picture ]] || exit 1
+    [[ $FAKE_MODE != asks-later ]] || echo 'Df SpringBoard[70:1] Received request to activate alertItem: <SBUserNotificationAlert: 0x2c; title: Open in “B”?; source: lsd; pid: 9>' >> "$FAKE/links"
+    [[ $FAKE_MODE != stopped-* ]] || kill -${FAKE_MODE#stopped-} "$PPID"
+    [[ $FAKE_MODE != one-picture || ! -e $FAKE/shot ]] || exit 1
+    touch "$FAKE/shot"
+    [[ $FAKE_MODE == moves ]] && echo $RANDOM > "$5" || echo still > "$5" ;;
   "spawn "*) cat "$FAKE/voiceover-$3" ;; # no file: VoiceOver was never on, and defaults read fails
   "list runtimes") echo "iOS $(cat "$FAKE/ios") (27.2 - 24B8117) - com.apple.CoreSimulator.SimRuntime.iOS-27-2" ;;
   "list devices"*)
@@ -81,6 +107,7 @@ cat > "$work/bin/ps" << 'END'
 [[ $2 == pri= ]] || exec /bin/ps "$@"
 case $FAKE_MODE in # the fake launchctl gives the priority as the pid
   home) echo 4 ;;
+  slow-boot-late) [[ $4 != 47 || -e $FAKE/came ]] && echo "$4" || { touch "$FAKE/came"; echo 4; } ;; # one look too early
   two-in-front) echo 47 ;;
   switching) [[ $4 == 47 || ! -e $FAKE/switched ]] && echo 47 || echo 4; [[ $4 == 47 ]] || touch "$FAKE/switched" ;;
   *) echo "$4" ;;
@@ -175,8 +202,10 @@ for ((step = 1; step <= FAKE_STEPS; step++)); do
   say "{\"type\":\"step\",\"schemaVersion\":1,\"index\":$step,\"utterance\":\"\\u00e9 é \\\"a\\\" \\n 50% $(printf '%09000d' 0)\"}"
   [[ $FAKE_MODE != crash* ]] || exit 65
 done
+[[ $FAKE_MODE != again ]] || say '{"type":"step","schemaVersion":1,"index":4,"utterance":"View","moved":null,"repeat":1}'
 if [[ $FAKE_MODE == stays ]]; then
-  for words in new new '\uf5f6 Button'; do
+  say '{"type":"step","schemaVersion":1,"index":4,"utterance":null}'
+  for words in new new '\uf5f6\udb80\udc01 \u00e9 \ud83d\ude00\u2028Button'; do
     sleep 0.2 # each in a batch of its own
     say "{\"type\":\"stay\",\"schemaVersion\":1,\"utterance\":\"$words\",\"possiblyTruncated\":true}"
   done
@@ -189,7 +218,7 @@ fi
 element() { printf '{"type":"button","label":"%s","identifier":"","frame":{"x":1,"y":2,"width":3,"height":4}}' "$1"; }
 case $FAKE_MODE in
   missed-above) end+=",\"notReached\":{\"before\":[$(element 'Ba\u001bck')],\"after\":[]}" ;;
-  missed-below) end+=",\"notReached\":{\"before\":[],\"after\":[$(element Help),$(element Me),$(element Last)]}" ;;
+  missed-below) end+=",\"notReached\":{\"before\":[],\"after\":[$(element Help),$(element '\uf5f6'),$(element Last)]}" ;;
   missed-both) end+=",\"notReached\":{\"before\":[$(element Back),$(element Top)],\"after\":[$(element Help),$(element Me),$(element Last)]}" ;;
   missed-limit) end="\"reason\":\"limit\",\"notReached\":{\"before\":[],\"after\":[$(element Help)]}" ;;
   missed-error) end="\"reason\":\"error\",\"message\":\"x\",\"notReached\":{\"before\":[],\"after\":[$(element Help)]}" ;;
@@ -280,6 +309,8 @@ for number in 11 10.5 -1 .5 1e1 two; do
 done
 refused "Unknown option: --out" turn --udid $A --orientation portrait --out x
 refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A --bundle-id x --out /nonexistent/x
+refused "The file for the lines cannot be made: /nonexistent/x" walk --udid $A --bundle-id x --text --out /nonexistent/x
+refused "Unknown option: --text" tree --udid $A --bundle-id x --text
 refused "Usage:" turn --udid $A
 refused "--orientation has to be portrait or landscape, not upside-down" turn --udid $A --orientation upside-down
 refused "not the UDID of a simulator" walk --udid booted --bundle-id x
@@ -354,12 +385,23 @@ FAKE_MODE=stays /usr/bin/script -q /dev/null "$runner/run.sh" walk --udid $A < /
   grep -q "known limit: https://.*/limits/" "$work/out" && ! grep -q '"type"' "$work/out" &&
   [[ $(grep -c "In the same place" "$work/out") == 2 ]] && grep -qx "   In the same place: new (may be cut off)" "$work/out"
 check "a walk in a terminal: the words of each stop without control characters, new words in the same place, why it ended, and no JSON"
-grep -qx "   In the same place: "$'\xef\x97\xb6'" Button (may be cut off) (a character of an icon font: VoiceOver says other words here)" "$work/out"
-check "a walk in a terminal: a note at an icon font's character"
+grep -qx "   In the same place: (icon U+F5F6)(icon U+F0001) é 😀 Button (may be cut off)" "$work/out"
+check "a walk in a terminal: the characters of an icon font are written out, an accented letter and an emoji are not"
+mv "$work/out" "$work/terminal"
+FAKE_MODE=stays walk $A --text && [[ $(wc -l < "$work/out") -eq 8 ]] && grep -qx "4. (no speech)" "$work/out" && ! grep -vxF -f "$work/terminal" "$work/out"
+check "--text, into a file: the lines of the list that a terminal gets"
+mv "$work/out" "$work/list"
+FAKE_MODE=stays walk $A --out "$work/lines.jsonl" --text && cmp -s "$work/out" "$work/list" && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
+check "--text with --out: the list on stdout, the lines in the file byte for byte"
+FAKE_MODE=again walk $A --text && grep -qx "4. View (the same again: maybe the same element)" "$work/out" && [[ $(grep -c "the same again" "$work/out") == 1 ]]
+check "--text: a stop that can be the one before again says so"
 echo old > "$work/lines.jsonl"
 (cd "$work" && walk $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
   (cd "$work" && audit $A --out lines.jsonl) && [[ ! -s $work/out ]] && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
 check "--out, relative to the caller: the lines of a walk and an audit go into that file, overwritten, and not to stdout"
+/usr/bin/script -q /dev/null "$runner/run.sh" walk --udid $A --bundle-id x --out "$work/lines.jsonl" < /dev/null > "$work/out" 2> "$work/err" &&
+  ! grep -q "1\. " "$work/out" && cmp -s "$work/lines.jsonl" "$FAKE/said-$A"
+check "--out without --text, in a terminal: the lines go into the file and no list comes"
 for seconds in 2.5 10; do
   walk $A --pause $seconds && printed && parameters | grep -qx "TALKOVER_PAUSE=$seconds"
   check "--pause $seconds: handed over as it was given, stdout byte for byte"
@@ -415,7 +457,7 @@ missed() { # the mode, then the end of the sentence
   check "$1, in a terminal: $2"
 }
 missed missed-above '1 above the first stop ("Ba ck").'
-missed missed-below '3 below the last stop ("Help", "Me", "Last").'
+missed missed-below '3 below the last stop ("Help", "(icon U+F5F6)", "Last").'
 missed missed-both '2 above the first stop and 3 below the last stop ("Back", "Top", "Help", and more).'
 missed missed-limit '1 below the last stop ("Help").'
 FAKE_MODE=missed-error in_terminal
@@ -423,6 +465,78 @@ FAKE_MODE=missed-error in_terminal
 check "an end with an error: no word of them in a terminal, but the line with the log, exit 1"
 FAKE_MODE=missed-both walk $A && printed && grep -q '"notReached"' "$work/out"
 check "the end line with them, to a pipe: byte for byte, exit 0"
+
+echo "# A link"
+sed -i '' 's/^link_limit=10/link_limit=3/' "$runner/run.sh"
+question='Df SpringBoard[70:1] [com.apple.SpringBoard:AlertItems] Received request to activate alertItem: <SBUserNotificationAlert: 0x1a; title: Open in “App”?; source: lsd; pid: 9>'
+answer='Df SpringBoard[70:1] [com.apple.SpringBoard:AlertItems] Will deactivate alertItem: <SBUserNotificationAlert: 0x1a; title: Open in “App”?; source: lsd> for reason: Button Pressed'
+open_link() { # a walk with --open, after the lines that SpringBoard has logged before it
+  printf '%s\n' "$1" > "$FAKE/links"
+  rm -f "$FAKE/opened" "$FAKE/shot" "$FAKE/log-reads" "$FAKE/came"
+  "$runner/run.sh" walk --udid $A --open "${@:2}" > "$work/out" 2> "$work/err"
+}
+link="app://a b?x=1&y='2'\"\$(touch $work/ran)\`touch $work/ran\`;é"
+open_link "" "$link" && printed && [[ $(cat "$FAKE/opened") == "4"$'\n'"$link" && ! -e $work/ran ]] &&
+  parameters | grep -qx TALKOVER_BUNDLE_ID=com.example.app && said "using com.example.app, the app that the link opened." && ! said "stand still" && ! said "Reading"
+check "--open: the link as one argument, never as code, and then a walk of the app that it opened"
+for before in "$question"$'\n'"$answer" "${question/70:/69:}"; do
+  open_link "$before" app://x && printed
+  check "--open: a walk after a question that was answered, or that went with a restart: ${before:0:20}"
+done
+not_opened() { # the words to expect, the lines before it, then the link and options
+  open_link "${@:2}"
+  [[ $? == 2 && ! -s $work/out ]] && said "$1"
+  check "--open, not ready, exit 2: ${FAKE_MODE:-$1}"
+}
+: > "$FAKE/methods"
+FAKE_MODE=asks not_opened 'iOS asks "Open in …?" on the simulator' "" app://x
+not_opened 'iOS asks "Open in …?" on the simulator' "$question" app://x
+[[ ! -e $FAKE/opened ]]
+check "a question that is up already: the link is not sent, which would only add one more"
+FAKE_MODE=asks-later not_opened 'A question "Open in …?" came up over the app' "" app://x
+FAKE_MODE=no-app not_opened "simctl says: Simulator device failed to open x://y." "" x://y
+FAKE_MODE=no-answer not_opened "iOS did not open the link within 3 seconds" "Df SpringBoard[70:1] Received request to open \"com.example.app\" with url" app://x
+not_opened "The link opened com.example.app, and not com.example.behind." "" app://x --bundle-id com.example.behind
+FAKE_MODE=other-opens not_opened "The link opened com.example.behind, but that app is not in front: com.example.app." "" app://x
+[[ ! -s $FAKE/methods ]]
+check "and nothing was started for any of them"
+FAKE_MODE=moves open_link "" app://x && printed && said "The screen did not stand still within 3 seconds after the link."
+check "--open: a screen that never stands still is said, and walked"
+for mode in slow-boot slow-boot-late slow-log; do
+  FAKE_MODE=$mode open_link "" app://x && printed && ! said "stand still" && { [[ $mode == slow-log ]] || said "Reading the simulator's log for a question"; }
+  check "--open: a log that takes long costs the app and the screen none of their time: $mode"
+done
+FAKE_MODE=slow-boot open_link "" app://x
+read -r began _ < "$FAKE/log-reads"
+[[ $(grep -c -e "--last boot" "$FAKE/log-reads") == 1 && $(grep -c -e "--start @" "$FAKE/log-reads") -ge 2 ]] &&
+  (($(sed -n 's/.*--start @\([0-9]*\).*/\1/p' "$FAKE/log-reads" | sort -n | tail -1) <= began))
+check "--open: only the first read goes back to the boot, and the later ones to the moment that one began"
+for mode in no-picture one-picture; do
+  FAKE_MODE=$mode open_link "" app://x && printed && said "The screen did not stand still within 3 seconds after the link." && ! said md5
+  check "--open: the same when nobody could see whether it stood still: $mode"
+done
+temps=$(ls "$FAKE" | grep -c '^run\.')
+for signal in INT TERM HUP; do
+  FAKE_MODE=stopped-$signal open_link "" app://x
+  [[ $? != 0 && ! -s $work/out && $(ls "$FAKE" | grep -c '^run\.') == "$temps" ]]
+  check "SIG$signal while the screen is watched: no walk, and no picture of the app stays behind"
+done
+refused "--open needs a value" walk --udid $A --open ""
+refused "Unknown option: --open" audit --udid $A --open app://x
+sed -i '' 's/^link_limit=3/link_limit=10/' "$runner/run.sh"
+
+echo "# The device in TALKOVER_UDID"
+export FAKE_MODE=two-booted
+TALKOVER_UDID=$A "$runner/run.sh" walk --bundle-id x > "$work/out" 2> "$work/err" && printed && said "No --udid: using $A, from TALKOVER_UDID."
+check "a walk without --udid: that one, named on stderr"
+TALKOVER_UDID=$D "$runner/run.sh" walk --bundle-id x --udid $A > "$work/out" 2> "$work/err" && printed && ! said TALKOVER_UDID
+check "--udid wins"
+TALKOVER_UDID="" unready "Give --udid: 2 simulators" walk --bundle-id x
+FAKE_MODE="" TALKOVER_UDID=$D unready "not booted or does not exist" walk --bundle-id x
+FAKE_MODE="" TALKOVER_UDID=emulator-5000 refused "emulator-5000, from TALKOVER_UDID, is not the UDID of a simulator" tree --bundle-id x
+FAKE_MODE=""
+TALKOVER_UDID=$A "$runner/run.sh" doctor 2> "$work/err" | grep -q -F "\"name\":\"simulator\",\"ok\":true,\"detail\":\"$A is booted"
+check "doctor checks that one"
 
 echo "# Every way out"
 for signal in INT TERM HUP; do
@@ -467,6 +581,10 @@ check "kill -9 of the caller: VoiceOver off, run.sh gone"
 FAKE_STEPS=300 "$runner/run.sh" walk --bundle-id x --udid $A 2> "$work/err" | head -1 > "$work/out"
 [[ ${PIPESTATUS[0]} == 1 && $(wc -l < "$work/out") -eq 1 ]] && voiceover $A 0 && free
 check "run.sh | head -1: one line, VoiceOver off"
+FAKE_STEPS=300 "$runner/run.sh" walk --bundle-id x --udid $A --text --out "$work/lines.jsonl" 2> "$work/err" | head -1 > "$work/out"
+[[ ${PIPESTATUS[0]} == 1 && $(wc -l < "$work/out") -eq 1 ]] && voiceover $A 0 && free && cmp -s "$work/lines.jsonl" "$FAKE/said-$A" &&
+  tail -1 "$work/lines.jsonl" | grep -q '"stopped"' && ! said "jq:"
+check "the same with --text and --out: the file has every line, also the end"
 
 echo "# More than one run"
 walk_on env
@@ -511,6 +629,11 @@ check "no end line: exit 1"
 FAKE_MODE=error walk $A
 [[ $? == 1 && $(grep -c "Output of xcodebuild" "$work/err") == 1 ]] && printed && said 'The app "x" is not running.'
 check "an end line with an error: its message on stderr, the log named once, exit 1"
+
+FAKE_MODE=error walk $A --text
+[[ $? == 1 && $(tail -1 "$work/out") == 'The walk broke off, so this list is not whole: The app "x" is not running.' ]] &&
+  { FAKE_MODE=crash walk $A --text; [[ $? == 1 && $(tail -1 "$work/out") == "The walk broke off, so this list is not whole: the runner ended early" ]]; }
+check "--text: the list says itself that the walk broke off, with an end line and without"
 
 echo "# An audit"
 : > "$FAKE/methods"

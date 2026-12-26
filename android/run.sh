@@ -5,7 +5,7 @@
 # ios/run.sh. The site describes them (docs/src/content/docs/json-output.md) and what is different on Android
 # (android.md). device.sh is the part that runs on the device, and helper/ the app that takes TalkBack's words and
 # places; it is built first when its source has changed. zsh for the reason that ios/run.sh gives.
-zmodload zsh/system
+zmodload zsh/system zsh/datetime
 trap - INT TERM HUP # during the checks and the build a signal simply ends this script
 trap '' PIPE        # a write to a stdout that is closed fails, and TalkBack still has to go off
 setopt no_bg_nice
@@ -17,15 +17,20 @@ tried=17
 talkback=com.google.android.marvin.talkback
 helper_limit=60   # seconds for the helper to answer after it was turned on: on a new, very busy emulator it took 17
 talkback_limit=90 # seconds for TalkBack to come on after that: there it took 48
+link_limit=10    # seconds for the app of a link to come to the front and for the screen to stand still
 page=https://jeltehomminga.github.io/talkover/android/
-usage="Usage: $0 walk [--udid <serial>] [--bundle-id <package>] [--max-steps n] [--pause seconds] [--pictures folder] [--silent] [--out file]
+usage="Usage: $0 walk [--udid <serial>] [--bundle-id <package>] [--open <link>] [--max-steps n] [--pause seconds] [--pictures folder] [--silent] [--text] [--out file]
        $0 doctor [--udid <serial>]
-Without --udid, a command uses the one Android device that adb shows; without --bundle-id, the app in front.
-Through bin/talkover, without --udid or --android: a booted iOS simulator goes first, then the one emulator that adb
-shows. A phone is used only with one of them.
+Without --udid, a command uses the device in TALKOVER_UDID, or else the one Android device that adb shows; without
+--bundle-id, the app in front.
+Through bin/talkover, without --udid, TALKOVER_UDID or --android: a booted iOS simulator goes first, then the one
+emulator that adb shows. A phone is used only with one of the three.
+--open opens a link first, such as basket://orders, and walks when its app is in front and the screen stands still,
+or after about $link_limit seconds all the same.
 --max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
 TalkBack is heard; --silent leaves the voice out. The walk does not wait for the voice: --pause gives it time.
---out writes the JSON lines into that file, made or overwritten, instead of stdout."
+--out writes the JSON lines into that file, made or overwritten, instead of stdout.
+--text prints the list that a terminal gets, also into a pipe or a file; with --out the JSON lines go into the file and the list to stdout."
 help="$usage
 
 Examples, with your app open on a device that adb devices shows:
@@ -34,7 +39,7 @@ Examples, with your app open on a device that adb devices shows:
 
 During a walk TalkBack is on and the TalkOver helper is the device's speech engine. Both go back as they were at the end.
 Exit codes, as on iOS: 0 the command ran to its end, 1 it could not run, ended with an error or was stopped, 2 this
-Mac or the device is not ready, or a check of doctor failed, 128+n signal n came before the walk started. $page"
+Mac or the device is not ready, a link did not open, or a check of doctor failed, 128+n signal n came before the walk started. $page"
 
 # Without control characters: a part of the text can come from a device.
 clean() { print -rl -- "${(@)${(@f)1}//[[:cntrl:]]/}"; }
@@ -78,6 +83,42 @@ check_screen() {
   found="On and unlocked."
   problem="The screen of $udid is off or locked."
   [[ $(of_device dumpsys power) == *mWakefulness=Awake* && $(of_device dumpsys window) != *(isKeyguardShowing=true|mShowingLockscreen=true|KeyguardShowing=true)* ]]
+}
+
+find_front() { front=${${$(of_device dumpsys activity activities | grep -m 1 topResumedActivity=)[(r)*/*]}%%/*}; }
+
+# Opens the link of --open, and waits until its app is in front and the screen stands still, at most $link_limit seconds.
+open_link() {
+  local last= now= still opener code
+  # The device's shell reads the words too, so each one gets quotes of its own.
+  found=$(on_device shell "timeout 20 am start -W -a android.intent.action.VIEW -d ${(qq)option[--open]} ${option[--bundle-id]:+${(qq)option[--bundle-id]}}" 2>&1)
+  code=$?
+  if [[ $found != *'Status: ok'* ]]; then
+    ((code != 124)) || found="nothing, within 20 seconds. $found"
+    not_ready "The link was not opened. Android says: $found"
+  fi
+  [[ $found =~ $'(^|\n)Activity: ([A-Za-z0-9_.]+)/' ]] && opener=$match[2]
+  [[ -n $opener ]] || not_ready "Android did not say which app opened the link, so no walk was made. It says: $found"
+  [[ $opener != (android|*intentresolver) ]] || not_ready "Several apps can open the link, and Android asks which one, so no walk was made. Give --bundle-id with the package of yours."
+  # Such an app gets no link that has opened it before, whatever Android says here. One with singleTask, as React
+  # Native's, does get it, with the same warning.
+  [[ $found != *'Activity not started'* || $(of_device "cmd package resolve-activity -a android.intent.action.VIEW -d ${(qq)option[--open]} $opener") == *launchMode=(LAUNCH_SINGLE|[1-4])* ]] || not_ready "Android brought $opener back as it was, and did not give it the link, because this link opened it before. Stop the app and walk again: adb -s $udid shell am force-stop $opener"
+  SECONDS=0
+  while find_front; [[ $front != $opener ]]; do
+    ((SECONDS < link_limit)) || not_ready "The link opened $opener, but ${front:-no app} is in front on $udid."
+    sleep 0.5
+  done
+  still=$EPOCHREALTIME
+  while ((SECONDS < link_limit)); do
+    now=$(of_device 'screencap | md5sum')
+    [[ -n $now && $now != d41d8cd98f* && $now == $last ]] || # that one is the sum of nothing
+      still=$EPOCHREALTIME last=$now
+    ((EPOCHREALTIME - still < 1.5)) || break
+    sleep 0.2
+  done
+  ((EPOCHREALTIME - still >= 1.5)) || say "The screen did not stand still within $link_limit seconds after the link. The walk starts all the same."
+  find_front
+  [[ $front == $opener ]] || not_ready "The link opened $opener, but ${front:-no app} is in front on $udid now."
 }
 
 check_sdk() {
@@ -208,7 +249,7 @@ doctor() {
 
 command=$1
 case $command in
-  walk) allowed=(--udid --bundle-id --max-moves --max-steps --pause --pictures --out) ;;
+  walk) allowed=(--udid --bundle-id --open --max-moves --max-steps --pause --pictures --out) ;;
   doctor) allowed=(--udid) ;;
   help | --help | -h)
     print -r -- "$help"
@@ -221,7 +262,7 @@ shift
 typeset -A option=(--max-moves 200 --pause 0)
 given=()
 while (($#)); do
-  if [[ $1 == --android || $1 == --silent && $command == walk ]]; then
+  if [[ $1 == --android || $1 == --(silent|text) && $command == walk ]]; then
     given+=($1)
     shift
     continue
@@ -240,6 +281,12 @@ option[--max-moves]=${option[--max-steps]:-$option[--max-moves]}
 [[ -n $adb ]] || not_ready "adb is not on PATH and not in $sdk/platform-tools. Install the Android SDK Platform-Tools."
 "$adb" start-server 2> /dev/null # before the lock: the server lives on, and would hold it
 udid=$option[--udid]
+if [[ -z $udid && $TALKOVER_UDID =~ '^(booted|[0-9A-Fa-f-]{36})$' ]]; then
+  say "TALKOVER_UDID has a simulator, $TALKOVER_UDID, which --android leaves out."
+elif [[ -z $udid && -n $TALKOVER_UDID ]]; then
+  udid=$TALKOVER_UDID
+  say "No --udid: using $udid, from TALKOVER_UDID."
+fi
 [[ $command == doctor ]] && doctor
 if [[ -z $udid ]]; then
   find_devices
@@ -256,13 +303,16 @@ lockf -s -t 5 9 || fail "A run is already up on this device, or is still putting
 check_device || not_ready "$problem"
 check_talkback || not_ready "$problem"
 check_screen || not_ready "$problem"
-front=${${$(of_device dumpsys activity activities | grep -m 1 topResumedActivity=)[(r)*/*]}%%/*}
+find_front
+[[ -z $option[--open] ]] || open_link
 [[ $front =~ '^[A-Za-z0-9_.]+$' ]] || not_ready "No app is in front on $udid. Open your app on the right screen."
 [[ -z $option[--bundle-id] || $option[--bundle-id] == $front ]] || not_ready "$option[--bundle-id] is not in front on $udid. $front is."
 [[ -n $option[--bundle-id] ]] || say "No --bundle-id: using $front, the app in front."
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
-[[ -z $option[--out] ]] || exec 1> "$option[--out]" || fail "The file for the lines cannot be made: $option[--out]"
+text_too=$given[(Ie)--text]
+[[ -z $option[--out] ]] || if ((text_too)); then sysopen -w -o creat,trunc,cloexec -u 4 "$option[--out]"; else exec 1> "$option[--out]"; fi ||
+  fail "The file for the lines cannot be made: $option[--out]"
 run=$(mktemp -d) || exit 1
 log=$run/log
 mkdir -p "$build" || fail "The folder for the build cannot be made: $build"
@@ -287,14 +337,18 @@ if [[ $(of_device 'md5sum $(pm path dev.talkover.helper | cut -d: -f2)') != $(/s
     fail "The helper could not be installed. The whole output is in $log"$'\n'"$(tail -n 3 "$log")"
 fi
 
-# Prints a line: to a terminal only the words of a walk, for a person.
-for_person=0
+# Prints a line: to a terminal, and with --text, only the words of a walk, for a person.
+for_person=$((text_too != 0))
 [[ -t 1 ]] && for_person=1
 line() {
   # Node's readline ends a line at these two characters, which jq writes as they are.
   local text=${${1//$'\xe2\x80\xa8'/\\u2028}//$'\xe2\x80\xa9'/\\u2029}
-  ((for_person)) && text=$(jq -r --arg page "$page" 'def clean: gsub("[[:cntrl:]]"; " ");
-    if .type == "step" then "\(.index). \(.utterance // "(no speech)" | clean)"
+  ((! text_too)) || [[ -z $option[--out] ]] || print -r -u 4 -- "$text" 2> /dev/null || stopped="The lines could not be written."
+  ((for_person)) && text=$(jq -r --arg page "$page" --argjson text_too $text_too '
+    def hex: [recurse(if . > 15 then . / 16 | floor else empty end) % 16 | "0123456789ABCDEF"[.:. + 1]] | reverse | add;
+    # A character of an icon font shows as nothing or as an empty box.
+    def clean: gsub("(?<icon>\\p{Co})"; "(icon U+\(.icon | explode[0] | hex))") | gsub("[[:cntrl:]\u2028\u2029]"; " ");
+    if .type == "step" then "\(.index). \(.utterance // if .nameNotHeard then "(name not heard: walk again)" else "(no speech)" end | clean)"
     elif .type == "stay" and .utterance != null then "   In the same place: \(.utterance | clean)"
     elif .type == "end" and .reason != "error" then
       "The walk ended: " + {stayed: "TalkBack did not go on, so it is at the last element",
@@ -302,6 +356,7 @@ line() {
       + if .notReached then .notReached as {$before, $after, $between}
           | "\nThe app shows elements that TalkBack was not on: \($before | length) above the first stop, \($between | length) between or beside the stops and \($after | length) below the last (\($before + $between + $after | .[:3] | map("\"\(.label | clean)\"") | join(", "))). \($page)"
         else "" end
+    elif .type == "end" and $text_too > 0 then "The walk broke off, so this list is not whole: \(.message | clean)"
     else empty end' <<< "$text")
   [[ -z $text ]] || print -r -- "$text" 2> /dev/null || stopped="The lines could not be written."
 }
@@ -359,11 +414,14 @@ listen() { # the question, whether a swipe goes first, the swipe
       --argjson density $density --argjson moves $moves --argjson last "${last:-${first:-null}}" '
       def dp: . / $density * 100 | round / 100;
       def last_of($type): map(select(.type == $type)) | last;
-      # Of the notes about one element.
-      def fields($seconds): last_of("focus") as $focus
+      # Of the notes about one element. $unsaid: the helper says that it has words, and that TalkBack said none.
+      def fields($seconds; $unsaid): last_of("focus") as $focus
         | [.[] | select(.type == "speech") | .text | select(test("\\S"))] as $texts
         | {utterance: (if $texts == [] then null else $texts | join(". ") end)}
           + if $texts == [] then {error: "noSpeech"} else {possiblyTruncated: false} end
+          # Another note can come between the helper looking and its answer.
+          + if $unsaid and $texts == [] and $focus.frame and any(.[]; .type == "focus" and .same != true)
+            then {nameNotHeard: true} else {} end
           + if ($texts | length) > 1 then {texts: $texts} else {} end
           + {moved: ($focus != null and ($texts != [] or any(.[]; .type == "focus" and .same != true))),
             ring: (if $focus.frame then $focus.frame | map_values(dp) else null end), seconds: $seconds};
@@ -382,7 +440,7 @@ listen() { # the question, whether a swipe goes first, the swipe
           | map(select(.type == "speech" and ($new == null or .at < ($since[$new].made // 0))))) as $behind
       | ($since - $behind) as $own
       | ($own | last_of("focus")) as $focus
-      | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100)) as $fields
+      | ($own | fields(((($now.at // 0) - ($down.at // $now.at // 0)) / 10 | round) / 100; $now.unsaid == true)) as $fields
       | ([($notes | last_of("off") != null), ($now.n // -1), ($notes | last_of("up") != null),
           ($notes | last_of("explore") != null), $fields.moved, ($fields.moved and $focus.package != $app),
           # From the first element to itself: there is no other one.
@@ -396,7 +454,7 @@ listen() { # the question, whether a swipe goes first, the swipe
             + if $i + 1 == ($moved_late | length) then $behind else [] end
           # After the first element another app counts too: a move back can go to a button of the system.
           | select(.[0].package == $app or $moves == 1)] as $late
-        | range($late | length) as $i | ($late[$i] | fields(0))
+        | range($late | length) as $i | ($late[$i] | fields(0; false))
         # A row with its words in its children, that was drawn again before or after TalkBack said them.
         | select(.utterance or ($late[$i][0].view != true or $moves == 0) and $late[$i + 1][0].view != true) | tojson)')"
     [[ $now == (-1|<->) ]] || now=-1

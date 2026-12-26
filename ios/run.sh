@@ -9,7 +9,7 @@
 #
 # zsh, not bash: a command that a script starts with & ignores SIGINT from its first moment. bash cannot
 # trap a signal that was ignored at the start, zsh can.
-zmodload zsh/system
+zmodload zsh/system zsh/datetime zsh/zselect
 trap - INT TERM HUP # during the checks and the build a signal simply ends this script
 trap '' PIPE        # a reader of stdout that went away is handled in copy
 setopt no_bg_nice   # zsh gives commands started with & a lower priority
@@ -17,19 +17,24 @@ setopt no_bg_nice   # zsh gives commands started with & a lower priority
 here=${0:A:h} # the folder of this script; inside a function $0 is the function's name
 oldest=27.2 # of Xcode and iOS that run.sh accepts; later ones too, also a later major version
 why="On 27.0 VoiceOver breaks after it was turned off and on, which every walk does; 27.1 was never tried."
+link_limit=10 # seconds for a link to open and for the screen to stand still
 limits=https://jeltehomminga.github.io/talkover/limits/#what-voiceover-can-get-wrong
 kinds=(contrast elementDetection hitRegion sufficientElementDescription dynamicType textClipped trait)
-usage="Usage: $0 walk [--udid <udid>] [--bundle-id <id>] [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--out file]
+usage="Usage: $0 walk [--udid <udid>] [--bundle-id <id>] [--open <link>] [--max-repeats n] [--max-silent n] [--max-steps n] [--pause seconds] [--pictures folder] [--text] [--out file]
        $0 audit [--udid <udid>] [--bundle-id <id>] [--kinds contrast,hitRegion] [--out file]
        $0 tree [--udid <udid>] [--bundle-id <id>] [--out file]
        $0 turn [--udid <udid>] --orientation portrait|landscape
        $0 doctor [--udid <udid>]
        $0 --version
-Without --udid, a command uses the one booted simulator with iOS $oldest or later; without --bundle-id, the app in front.
+Without --udid, a command uses the simulator in TALKOVER_UDID, or else the one booted simulator with iOS $oldest or later;
+without --bundle-id, the app in front.
+--open opens a link first, such as basket://orders, and walks when its app is in front and the screen stands still,
+or after about $link_limit seconds all the same.
 When no simulator is booted, walk and doctor of bin/talkover use the one Android emulator that runs. bin/talkover help --android has the rest.
 The kinds, all by default: ${(j:, :)kinds}.
 --max-moves is another name for --max-steps: the walk stops after that many moves, 200 by default.
---out writes the JSON lines into that file, made or overwritten, instead of stdout."
+--out writes the JSON lines into that file, made or overwritten, instead of stdout.
+--text prints the list that a terminal gets, also into a pipe or a file; with --out the JSON lines go into the file and the list to stdout."
 help="$usage
 
 Examples, with your app open on a booted simulator:
@@ -43,7 +48,8 @@ Exit codes:
   0      the command ran to its end, also at a limit or with an incomplete audit; doctor: every check passed
   1      it could not run (a wrong option, a held lock, a failed build), ended with an error or was stopped. stderr says why
   2      not ready: Xcode older than $oldest, the simulator not booted, not found or older than iOS $oldest, none or
-         several booted without --udid, not one app in front without --bundle-id; doctor: a check failed. stderr says why
+         several booted without --udid, not one app in front without --bundle-id, a link that did not open or that iOS
+         asks about; doctor: a check failed. stderr says why
   128+n  signal n came during the checks or the build, before the runner started; 130 for Ctrl-C"
 usage+=$'\n'"$0 --help gives examples and the exit codes."
 
@@ -62,7 +68,7 @@ not_ready() { # this Mac or the simulator is not ready for a run
 
 # The checks that a run and doctor share. Each one leaves what is wrong in $problem.
 check_udid() {
-  problem="$option[--udid] is not the UDID of a simulator. xcrun simctl list devices shows them."
+  problem="$option[--udid]${from:+, $from,} is not the UDID of a simulator. xcrun simctl list devices shows them."
   [[ $udid =~ '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$' ]]
 }
 
@@ -116,6 +122,72 @@ find_front() {
     id=${${label#UIKitApplication:}%%\[*}
     (($apps[(Ie)$id] && ${$(ps -o pri= -p $pid):-0} > 31)) && front+=($id)
   done
+}
+
+# What SpringBoard, which draws the home screen and its questions, has logged about links: the last one that was opened
+# in $opened and its app in $opener, and $asks when a question "Open in …?" is up. The log is the same in every language.
+# Apple does not document these messages, and they were seen on iOS 27.2 only: without one that the link was opened, no walk.
+find_links() { # from when: --last boot, or --start and a time
+  local line pid
+  local -A up
+  pid=$(xcrun simctl spawn "$udid" launchctl list 2> /dev/null | sed -n $'s/\t.*\tcom\\.apple\\.SpringBoard$//p')
+  opened= opener= asks=
+  for line in "${(@f)$(xcrun simctl spawn "$udid" log show "$@" --style compact --predicate 'process == "SpringBoard" AND
+    (eventMessage CONTAINS "Received request to open" AND eventMessage CONTAINS "on behalf of CoreSimulatorB" OR
+    eventMessage CONTAINS "alertItem: <SBUserNotificationAlert" AND eventMessage CONTAINS "source: lsd")' 2> /dev/null)}"; do
+    [[ $line == *" SpringBoard[$pid:"* ]] || continue # from before the simulator was started again
+    if [[ $line =~ 'Received request to open "([^"]+)"' ]]; then
+      opened=$line opener=$match[1]
+    elif [[ $line =~ 'Received request to activate alertItem: <SBUserNotificationAlert: (0x[0-9a-f]+)' ]]; then
+      up[$match[1]]=1
+    elif [[ $line =~ 'Will deactivate alertItem: <SBUserNotificationAlert: (0x[0-9a-f]+)' ]]; then
+      unset "up[$match[1]]"
+    fi
+  done
+  asks=${(k)up}
+}
+
+# Opens the link of --open, and waits until its app is in front and the screen stands still, at most $link_limit seconds.
+open_link() {
+  local before last= now= still shot name began=$EPOCHSECONDS started
+  local question="iOS asks \"Open in …?\" on the simulator, so no walk was made. Tap Open there, which is needed once for each app, and walk again."
+  # Since the boot, for a question that is up already. After 14 days that took 20 seconds, so later ones begin here.
+  (zselect -t 200; kill -0 $$ 2> /dev/null && say "Reading the simulator's log for a question \"Open in …?\" that is up already. When it has not been restarted for days, that can take half a minute.") > /dev/null 9>&- &
+  find_links --last boot
+  kill $! 2> /dev/null
+  [[ -z $asks ]] || not_ready "$question" # another link would only add a question
+  before=$opened
+  found=$(xcrun simctl openurl "$udid" "$option[--open]" 2>&1) || not_ready "The link was not opened. simctl says: $found"
+  SECONDS=0
+  while started=$SECONDS; find_links --start @$began; [[ -z $asks && ( -z $opened || $opened == $before ) ]]; do
+    ((started < link_limit)) || not_ready "iOS did not open the link within $link_limit seconds, or its log did not say so, as can happen right after a start or on an iOS later than 27.2. Open the screen yourself, and walk without --open."
+    sleep 0.2
+  done
+  [[ -z $asks ]] || not_ready "$question"
+  [[ $opener == ${option[--bundle-id]:-$opener} ]] || not_ready "The link opened $opener, and not $option[--bundle-id]."
+  SECONDS=0 # the app and the screen get all of their time, however long the log took
+  while find_front; [[ $front != $opener ]]; do
+    ((SECONDS < link_limit)) || not_ready "The link opened $opener, but that app is not in front${front:+: ${(j:, :)front}}."
+    sleep 0.5
+  done
+  shot=$(mktemp -d) || exit 1
+  for name in INT TERM HUP; do trap "rm -rf ${(q)shot}; trap - $name; kill -$name $$" $name; done # it shows the app
+  still=$EPOCHREALTIME
+  while ((SECONDS < link_limit)); do
+    rm -f "$shot/now.png"
+    xcrun simctl io "$udid" screenshot "$shot/now.png" &> /dev/null
+    now=$(/sbin/md5 -q "$shot/now.png" 2> /dev/null)
+    [[ -n $now && $now == $last ]] || still=$EPOCHREALTIME last=$now
+    ((EPOCHREALTIME - still < 1.5)) || break
+    sleep 0.2
+  done
+  rm -rf "$shot"
+  trap - INT TERM HUP
+  ((EPOCHREALTIME - still >= 1.5)) || say "The screen did not stand still within $link_limit seconds after the link. The walk starts all the same."
+  find_links --start @$began
+  [[ -z $asks ]] || not_ready "A question \"Open in …?\" came up over the app, so no walk was made. Answer it on the simulator, and walk again."
+  [[ -n $option[--bundle-id] ]] || say "No --bundle-id: using $opener, the app that the link opened."
+  option[--bundle-id]=$opener
 }
 
 lock() { print -r -- "$(getconf DARWIN_USER_CACHE_DIR)/talkover-$udid.lock"; }
@@ -234,7 +306,7 @@ command=$1
 case $command in
   walk)
     method=testWalk
-    allowed=(--udid --bundle-id --max-repeats --max-silent --max-moves --max-steps --pause --pictures --out)
+    allowed=(--udid --bundle-id --open --max-repeats --max-silent --max-moves --max-steps --pause --pictures --text --out)
     required=()
     stopping="Turning VoiceOver off can take up to 20 seconds."
     ;;
@@ -275,6 +347,7 @@ typeset -A option=(--max-repeats 2 --max-silent 3 --max-moves 200 --pause 0 --ki
 given=()
 while (($#)); do
   (($allowed[(Ie)$1])) || fail "Unknown option: $1"$'\n'"$usage"
+  [[ $1 != --text ]] || { given+=($1); shift; continue; }
   [[ -n $2 && $2 != --* ]] || fail "$1 needs a value."
   option[$1]=$2 given+=($1)
   shift 2
@@ -295,7 +368,10 @@ typeset -U asked=("${(@s:,:)option[--kinds]}") # quotes and @ keep an empty name
 for name in "$asked[@]"; do
   (($kinds[(Ie)$name])) || fail "Unknown kind: \"$name\""$'\n'"$usage"
 done
+from= # where the device came from, when not from --udid
+[[ -n $option[--udid] || -z $TALKOVER_UDID ]] || option[--udid]=$TALKOVER_UDID from="from TALKOVER_UDID"
 udid=${(U)option[--udid]}
+[[ -z $from ]] || say "No --udid: using $option[--udid], $from."
 [[ $command == doctor ]] && doctor
 if [[ -z $udid ]]; then
   find_booted
@@ -319,6 +395,7 @@ cd "$here" || exit 1
 
 check_xcode || not_ready "$problem"$'\n'"$why"
 check_simulator || not_ready "$problem"$'\n'"$why"
+[[ -z $option[--open] ]] || open_link
 if (($allowed[(Ie)--bundle-id])) && [[ -z $option[--bundle-id] ]]; then
   for try in {1..10}; do # after a switch, the app behind keeps its priority for up to 3 seconds
     find_front
@@ -332,7 +409,8 @@ if (($allowed[(Ie)--bundle-id])) && [[ -z $option[--bundle-id] ]]; then
 fi
 
 [[ -z $pictures ]] || mkdir -p -- "$pictures" || fail "The folder for the pictures cannot be made: $pictures"
-[[ -z $out ]] || exec 1> "$out" || fail "The file for the lines cannot be made: $out"
+text_too=$given[(Ie)--text]
+[[ -z $out ]] || if ((text_too)); then sysopen -w -o creat,trunc,cloexec -u 4 "$out"; else exec 1> "$out"; fi || fail "The file for the lines cannot be made: $out"
 
 run=$(mktemp -d) || exit 1
 log=$run/xcodebuild.log
@@ -393,15 +471,16 @@ stop() {
   say "Stopping. $stopping"
 }
 
-# Prints what the runner wrote since the last time: to a terminal only the words of a walk, for a person.
+# Prints what the runner wrote since the last time: to a terminal, and with --text, only the words of a walk, for a person.
 [[ $command == walk && -t 1 ]]
-for_person=$((! $?))
+for_person=$((! $? || text_too))
 copy() {
-  local result=0 chunk
+  local result=0 chunk words
   while ((result == 0)); do
     if ((for_person)); then
       sysread -i 3 chunk
       result=$? text+=$chunk
+      ((! text_too)) || [[ -z $out || -z $chunk ]] || syswrite -o 4 -- "$chunk" || result=3
     else
       sysread -i 3 -o 1
       result=$?
@@ -410,10 +489,13 @@ copy() {
   if [[ $text == *$'\n'* ]]; then
     # A stay line counts when its words are new, so the line before comes along. The words come from the app: no
     # control character of them may reach the terminal.
-    print -r -- "$last${text%$'\n'*}" | jq -rs --argjson from $(($#last > 0)) --arg limits "$limits" 'def clean: gsub("[[:cntrl:]]"; " ");
+    words=$(print -r -- "$last${text%$'\n'*}" | jq -rs --argjson from $(($#last > 0)) --arg limits "$limits" '
+      def hex: [recurse(if . > 15 then . / 16 | floor else empty end) % 16 | "0123456789ABCDEF"[.:. + 1]] | reverse | add;
+      # A character of an icon font shows as nothing or as an empty box.
+      def clean: gsub("(?<icon>\\p{Co})"; "(icon U+\(.icon | explode[0] | hex))") | gsub("[[:cntrl:]\u2028\u2029]"; " ");
       . as $all | range($from; length) as $i | $all[$i]
       | ((.utterance // "(no speech)" | clean) + if .possiblyTruncated then " (may be cut off)" else "" end
-        + if .utterance // "" | test("\\p{Co}") then " (a character of an icon font: VoiceOver says other words here)" else "" end) as $said
+        + if .repeat then " (the same again: maybe the same element)" else "" end) as $said
       | if .type == "step" then "\(.index). \($said)"
         elif .type == "stay" and .utterance != null and .utterance != $all[$i - 1].utterance then "   In the same place: \($said)"
         elif .type == "end" and .reason != "error" then
@@ -432,7 +514,8 @@ copy() {
                 + " (" + ($missed[:3] | map("\"\(.label | clean)\"") | join(", "))
                 + if ($missed | length) > 3 then ", and more" else "" end + ")."
             else "" end
-        else empty end' || stop
+        else empty end') || stop
+    [[ -z $words ]] || print -r -- "$words" 2> /dev/null || stop
     last=${${text%$'\n'*}##*$'\n'}$'\n'
     text=${text##*$'\n'}
   fi
@@ -477,6 +560,10 @@ elif [[ $(jq -r .reason <<< "$end") == error ]]; then
   code=1
 elif [[ $(jq -r .reason <<< "$end") == incomplete ]]; then
   say "The $command is incomplete. Each error line names a kind that failed and says why."
+fi
+# Who reads only the list has no other sign of it. In a subshell, as in say.
+if ((text_too)) && [[ $(jq -r .reason <<< "${end:-null}") == (null|error) ]]; then
+  (print -r -- "The walk broke off, so this list is not whole: $(jq -r '.message // "the runner ended early" | gsub("[[:cntrl:]]"; " ")' <<< "${end:-null}")") 2> /dev/null
 fi
 [[ -e $run/stop ]] && code=1 # also when the runner was done before it saw the stop, or a line was not written
 rm -rf "$run/out.jsonl" "$run/stop" "$run/Products" "$run/$method.xcresult" "$run/testTurnOff.xcresult"

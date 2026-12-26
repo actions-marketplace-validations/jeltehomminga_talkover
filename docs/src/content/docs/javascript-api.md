@@ -8,7 +8,7 @@ The npm package `talkover` has a JavaScript API next to its command. It starts t
 - **on iOS**, in a booted iPhone simulator with iOS 27.2 or later, with Xcode 27.2 or later;
 - **on Android**, in a running emulator, with the Android SDK and a JDK 17 or later, and no Xcode. Tried on Android 17 only: [Android](/talkover/android/).
 
-Without options, a walk takes the one booted simulator, and when none is booted, the one Android emulator that runs.
+Without options, a walk takes the device in `TALKOVER_UDID`, when that is set. Otherwise it takes the one booted simulator, and when none is booted, the one Android emulator that runs.
 
 ```sh
 npm install --save-dev talkover
@@ -58,6 +58,12 @@ for await (const stop of walk({ bundleId: 'com.example.app', signal: controller.
 }
 ```
 
+`open` opens a link first, so that the walk begins on the screen it leads to:
+
+```js
+await walkAll({ open: 'basket://orders' });
+```
+
 With `udid: 'emulator-5554'`, both walk that emulator, also when a simulator is booted. What this page says about VoiceOver then goes for TalkBack, except [what is different from iOS](/talkover/android/#what-is-different-from-ios).
 
 An abort, a `break` out of the loop, or an error thrown inside it stops the walk as Ctrl+C does: `run.sh` gets SIGINT, VoiceOver goes off, or TalkBack goes back to what it was, and only then does the loop end. After an abort, the loop yields no more stops, and throws the signal's reason: an `AbortError` for `abort()` without a reason, a `TimeoutError` for `AbortSignal.timeout()`. An abort while the runner is still being built ends the walk when that build is done. Ctrl+C in a terminal stops the walk the same way. When the Node process is killed outright, `run.sh` sees its caller go and stops by itself.
@@ -67,7 +73,8 @@ An abort, a `break` out of the loop, or an error thrown inside it stops the walk
 | Option | Type | Meaning |
 |---|---|---|
 | `bundleId` | string | The app, such as `com.apple.Preferences`, which has to be running. Without it, the app in front; with none or several in front, the walk throws. In a test, name the app. On Android its package, and it has to be in front |
-| `udid` | string | The simulator, or the serial of an Android emulator, as `adb devices` shows it. Without it, the one booted simulator with iOS 27.2 or later, and when none is booted, the one Android emulator that runs. With several, or with neither, the walk throws |
+| `udid` | string | The simulator, or the serial of an Android emulator, as `adb devices` shows it. Without it, the one that `TALKOVER_UDID` in the environment names, a simulator's UDID or an Android serial; empty counts as not set. Without that too, the one booted simulator with iOS 27.2 or later, and when none is booted, the one Android emulator that runs. With several, or with neither, the walk throws |
+| `open` | string | A link that is opened first, such as `basket://orders`. The walk begins when the app is in front and the screen stands still, or after about 10 seconds all the same. The app is not stopped before. When no app opens the link, iOS asks "Open in …?", or Android asks which app opens it, the walk does not start, and throws with `exitCode` 2 |
 | `android` | boolean | `true` walks the one Android device that `adb` shows. Not needed with its serial in `udid` |
 | `silent` | boolean | Only on Android: `true` leaves TalkBack's voice out |
 | `maxSteps` | number | The walk stops after this many moves. 200 by default |
@@ -77,7 +84,7 @@ An abort, a `break` out of the loop, or an error thrown inside it stops the walk
 | `pictures` | string | A folder for a screenshot of each stop, relative to the current folder |
 | `signal` | AbortSignal | Stops the walk |
 | `onEnd` | function | Gets the [`end` line](/talkover/json-output/#end-of-a-walk) of the walk, with `reason`, `steps` and, after an error, `message`. When the walk missed elements above its first stop or below its last one, on Android also between or beside them, it has `notReached` too. Not called after a `break`, or when the walk ended without that line |
-| `verbose` | boolean | Also `run.sh`'s messages and the output of xcodebuild on stderr. On Android one of these messages names words that TalkBack said [too late for a line](/talkover/android/#what-can-go-wrong); without `verbose` you do not see it when the walk ends as normal |
+| `verbose` | boolean | Also `run.sh`'s messages and the output of xcodebuild on stderr. One message is on stderr without `verbose` too: on Android, the one that names words that TalkBack said [too late for a line](/talkover/android/#what-can-go-wrong) |
 
 What each `reason` means, and what the limits do: [how a walk ends](/talkover/how-it-works/#how-a-walk-ends). VoiceOver can also [get stuck](/talkover/limits/) in the middle of a screen, and the walk then ends with `stayed` too.
 
@@ -92,6 +99,7 @@ One object for each `step` line, with the fields of [the step line](/talkover/js
 | `texts` | array | Only on Android, when TalkBack said more than one text at this stop: each text on its own |
 | `possiblyTruncated` | boolean | Only with a text: `true` when it is exactly 64 UTF-16 units long, where VoiceOver sometimes cuts a text off |
 | `error` | string | Only without a text: `"noSpeech"` |
+| `nameNotHeard` | boolean | Only on Android, only without a text, and only as `true`: the app has words for this element that TalkBack did not say in time. [Walk again](/talkover/android/#what-can-go-wrong) before you call it a mistake |
 | `repeat` | number | Only when the same text came again after a move that the screen could not show |
 | `moved` | boolean or null | Whether the screen reader went to another place; `null` when the screen cannot show it, which is only on iOS |
 | `ring` | object or null | The frame of the screen reader's ring around the element, in points, on Android in dp: `x`, `y`, `width`, `height` |
@@ -103,7 +111,7 @@ Apple's service gives no element ids, so a stop has none. TypeScript types come 
 
 ## Errors
 
-The loop throws a `TalkOverError` when the walk cannot run, ends with an error, or ends without an `end` line. Its `message` is what `run.sh` said on stderr, and its `exitCode` is that of `run.sh`: 1 when it could not run or failed, 2 when this Mac or the simulator is not ready (macOS, Xcode or iOS older than 27.2, or the simulator not booted or not found; on Android the SDK, the JDK or the device), 128 plus n after signal n.
+The loop throws a `TalkOverError` when the walk cannot run, ends with an error, or ends without an `end` line. Its `message` is what `run.sh` said on stderr, and its `exitCode` is that of `run.sh`: 1 when it could not run or failed, 2 when this Mac or the simulator is not ready (macOS, Xcode or iOS older than 27.2, or the simulator not booted or not found; on Android the SDK, the JDK or the device) or a link in `open` did not open, 128 plus n after signal n.
 
 ```js
 import { walkAll, TalkOverError } from 'talkover';

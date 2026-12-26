@@ -5,6 +5,7 @@
 # in a shell of this Mac, with fakes of Android's settings, dumpsys, pm and uinput first on PATH: so device.sh is the
 # real one, also when it puts the settings back. The fake dumpsys plays the helper, as Reader.java describes it.
 set -u
+unset TALKOVER_UDID
 cd "$(dirname "$0")" || exit 1
 
 work=$(mktemp -d)
@@ -89,7 +90,25 @@ case $1 in
 esac
 END
 
-printf '#!/bin/bash\nif [[ -e $1 ]]; then /sbin/md5 -r "$1"; fi\n' > "$work/android-bin/md5sum"
+printf '#!/bin/bash\nif (($# == 0)); then /sbin/md5 -q; elif [[ -e $1 ]]; then /sbin/md5 -r "$1"; fi\n' > "$work/android-bin/md5sum"
+printf '#!/bin/bash\nshift\nexec "$@"\n' > "$work/android-bin/timeout"
+printf '#!/bin/bash\n[[ $FAKE_MODE != no-picture ]] || exit 1\n[[ $FAKE_MODE == moves ]] && echo $RANDOM || echo still\n' > "$work/android-bin/screencap"
+printf '#!/bin/bash\n[[ $FAKE_MODE == *-standard ]] && echo "  launchMode=LAUNCH_MULTIPLE flags=0x1" || echo "  launchMode=LAUNCH_SINGLE_TASK flags=0x1"\n' > "$work/android-bin/cmd"
+sed -i '' '2s/^/[[ $FAKE_MODE != covered ]] || echo com.android.permissioncontroller > "$FAKE\/top"; /' "$work/android-bin/screencap"
+cat > "$work/android-bin/am" << 'END'
+#!/bin/bash
+printf '%s\n' "$@" > "$FAKE/am"
+[[ $FAKE_MODE != no-app ]] || { echo "Error: Activity not started, unable to resolve Intent { act=android.intent.action.VIEW }"; exit 1; }
+[[ $FAKE_MODE != running* ]] || echo "Warning: Activity not started, intent has been delivered to currently running top-most instance."
+[[ $FAKE_MODE == no-front || $FAKE_MODE == late-front ]] || echo com.example.app > "$FAKE/top"
+[[ $FAKE_MODE != silent-am ]] || { echo "Starting: Intent"; exit 124; }
+[[ $FAKE_MODE != no-activity ]] || { echo "Status: ok"; exit; }
+[[ $FAKE_MODE != brought* ]] || echo "Warning: Activity not started, its current task has been brought to the front"
+[[ $FAKE_MODE != new-chooser ]] || { echo com.android.intentresolver > "$FAKE/top"; printf 'Status: ok\nActivity: com.android.intentresolver/.ResolverActivity\n'; exit; }
+[[ $FAKE_MODE != late-front ]] || { (sleep 1.6; echo com.example.app > "$FAKE/top") > /dev/null 2>&1 & }
+[[ $FAKE_MODE != chooser ]] || { echo android > "$FAKE/top"; printf 'Status: ok\nActivity: android/com.android.internal.app.ResolverActivity\n'; exit; }
+printf 'Status: ok\nLaunchState: COLD\nActivity: com.example.app/.Main\nComplete\n'
+END
 printf '#!/bin/bash\ncase $1 in *sdk) cat "$FAKE/sdk" ;; *) cat "$FAKE/release" ;; esac\n' > "$work/android-bin/getprop"
 printf '#!/bin/bash\nexec /usr/bin/lockf -s -t 0 "$2"\n' > "$work/android-bin/flock"
 printf '#!/bin/bash\nls "$FAKE/data" >> "$FAKE/synced"; echo . >> "$FAKE/synced"\n' > "$work/android-bin/sync"
@@ -178,7 +197,9 @@ while read -r line; do
     elif ((to <= last)); then
       go $to; edge=
       [[ $FAKE_MODE != says-again ]] || { notes=$FAKE/later; go $to; notes=$FAKE/notes; }
-    elif [[ -z $edge ]]; then edge=1
+    elif [[ -z $edge ]]; then
+      edge=1
+      [[ $FAKE_MODE != named-again* ]] || note 600 '"type":"focus","package":"com.example.app","same":true,"frame":{"x":21,"y":500,"width":210,"height":100}'
     else echo true > "$FAKE/round"; go 1; edge=
     fi
   elif [[ ( $FAKE_MODE == slow-back || $FAKE_MODE == no-element-low ) && $at == 2 && ! -e $FAKE/slow ]]; then touch "$FAKE/slow"
@@ -218,7 +239,7 @@ case $1 in
     echo "  android.permission.POST_NOTIFICATIONS: granted=false, flags=[ $(cat "$FAKE/flags")]" ;;
   power) [[ $FAKE_MODE == asleep ]] && echo mWakefulness=Asleep || echo mWakefulness=Awake ;;
   activity)
-    [[ $2 == service ]] || { echo "  topResumedActivity=ActivityRecord{1 u0 com.example.app/.Main t1}"; exit; }
+    [[ $2 == service ]] || { echo "  topResumedActivity=ActivityRecord{1 u0 $(cat "$FAKE/top")/.Main t1}"; exit; }
     [[ $(settings get secure enabled_accessibility_services) == *dev.talkover.helper* ]] || { echo "No services match"; exit; }
     echo "SERVICE dev.talkover.helper/.Reader"
     case $4 in
@@ -264,7 +285,7 @@ case $1 in
         if [[ $FAKE_MODE == slow-name && $new == *Remove* && $(grep -c . "$FAKE/swipes") -ge 5 && ! -e $FAKE/slow ]]; then
           touch "$FAKE/slow"
           grep -v speech <<< "$new"
-          echo "{\"type\":\"now\",\"at\":2000,\"n\":$(grep -c . "$FAKE/notes"),\"round\":false,\"rotation\":0,\"front\":\"com.example.app\",\"more\":true}"
+          echo "{\"type\":\"now\",\"at\":2000,\"n\":$(grep -c . "$FAKE/notes"),\"round\":false,\"rotation\":0,\"front\":\"com.example.app\",\"more\":true,\"unsaid\":true}"
           exit
         fi
         if [[ $FAKE_MODE == more-cut && $new == *Remove* && $(grep -c . "$FAKE/swipes") -ge 5 && $(grep -c . "$FAKE/cuts") -lt 5 ]]; then
@@ -284,7 +305,7 @@ case $1 in
         round=false
         [[ $4 == wait ]] || round=$(cat "$FAKE/round")
         [[ $FAKE_MODE != turns || $(grep -c . "$FAKE/swipes") -lt 5 ]] || echo 1 > "$FAKE/rotation"
-        echo "{\"type\":\"now\",\"at\":2000,\"n\":$(grep -c . "$FAKE/notes"),\"round\":$round,\"more\":$([[ $FAKE_MODE == more-always ]] && echo true || echo false),\"rotation\":$(cat "$FAKE/rotation"),\"front\":\"$(cat "$FAKE/front")\"}" ;;
+        echo "{\"type\":\"now\",\"at\":2000,\"n\":$(grep -c . "$FAKE/notes"),\"round\":$round,\"more\":$([[ $FAKE_MODE == more-always* ]] && echo true || echo false),\"unsaid\":$([[ $FAKE_MODE == *unsaid ]] && echo true || echo false),\"rotation\":$(cat "$FAKE/rotation"),\"front\":\"$(cat "$FAKE/front")\"}" ;;
     esac ;;
 esac
 exit 0
@@ -314,6 +335,7 @@ fresh() { # a new device with another service on, and an app of three elements
   echo 17 > "$FAKE/release"
   echo 0 > "$FAKE/rotation"
   echo com.example.app > "$FAKE/front"
+  echo com.example.app > "$FAKE/top"
   printf '%s\tdevice\n' $D > "$FAKE/devices"
   printf '%s\n' '100|Basket. Heading' '220|Remove milk. Button|Double-tap to activate' '340|Pay. Button|Double-tap to activate' > "$FAKE/app"
   remember
@@ -455,6 +477,10 @@ broken_off() {
   FAKE_MODE=goes-off walk
   [[ $? == 1 ]] && as_before && [[ $(grep -c . "$FAKE/swipes") == 3 ]] && said "TalkBack is not on any more, or gave no answer, so no swipe was made."
   check "when TalkBack goes off in the middle: no more swipe, exit 1"
+  fresh
+  FAKE_MODE=goes-off walk --text
+  [[ $? == 1 && $(tail -1 "$here/out") == "The walk broke off, so this list is not whole: TalkBack is not on any more"* ]]
+  check "--text: the list says itself that the walk broke off"
   [[ $(grep -c . "$FAKE/on") == 5 ]] # one before the walk, one before each of the four swipes
   check "a clear off is not asked again"
   fresh
@@ -573,6 +599,21 @@ END
   fresh
   FAKE_MODE=more-always walk && diff "$here/out" "$here/whole"
   check "and not without an end"
+  marks() { lines -r '"\(.index // .type)\(if .nameNotHeard then "!" else "" end)"' | tr '\n' ' '; }
+  for mode in unsaid "more-always unsaid" "named-again unsaid"; do
+    fresh
+    printf '100|\n200|B\n300|\n-|\n500|E\n' > "$FAKE/app"
+    FAKE_MODE=$mode walk && [[ $(marks) == "start 1! 2 3! 4 5 stay end " && $(lines 'select(.index == 1)') == *'"utterance":null,"error":"noSpeech","nameNotHeard":true,"moved":false,'* ]]
+    check "a name that was not heard is marked, not a stop with words, without a frame, or in the same place: $mode"
+  done
+  fresh
+  printf '100|A\n200|B\n300|\n400|D\n' > "$FAKE/app"
+  FAKE_MODE="late-move unsaid" walk && [[ $(marks) == "start 1 2 stay 3 4 stay end " ]]
+  check "nor an element that TalkBack comes to late"
+  fresh
+  printf '100|A\n200|\n300|C\n' > "$FAKE/app"
+  walk && [[ $(marks) == "start 1 2 3 stay end " ]]
+  check "nor one that has no words in the app"
   fresh
   FAKE_MODE=late-hint walk && diff "$here/out" "$here/whole" && ! said "TalkBack also said"
   check "not when the line has these words"
@@ -879,6 +920,106 @@ more_lines() {
   grep -q '2\. Remove milk\. Button\. Double-tap to activate$' "$here/out" && grep -q "^The walk ended: TalkBack did not go on" "$here/out" &&
     grep -q -F ': 0 above the first stop, 1 between or beside the stops and 0 below the last ("Help").' "$here/out" && ! grep -q '{' "$here/out"
   check "in a terminal: the words"
+  icons() { # letters that are no icon, two icons, no words, and a character that ends a line for some readers
+    fresh
+    printf '%s\n' '100|Café 😀' '220|\uf5f6\udb80\udc01|Button' '340|' '460|Pay\u2028now' > "$FAKE/app"
+    item '\uf5f7' 900 > "$FAKE/tree"
+  }
+  icons
+  /usr/bin/script -q /dev/null "$talkover" walk --udid $D < /dev/null 2> "$here/err" | tr -d '\r' > "$here/terminal"
+  icons
+  walk --text && [[ $(head -4 "$here/out") == $'1. Café 😀\n2. (icon U+F5F6)(icon U+F0001). Button\n3. (no speech)\n4. Pay now' ]] &&
+    grep -q -F '("(icon U+F5F7)").' "$here/out" && [[ $(wc -l < "$here/out") -eq 6 ]] && ! grep -vxF -f "$here/terminal" "$here/out"
+  check "--text, into a file: the list that a terminal gets, with the characters of an icon font written out"
+  mv "$here/out" "$here/list"
+  icons
+  walk --text --out "$here/lines" && cmp -s "$here/out" "$here/list" && [[ $(jq -r .type "$here/lines" | tr '\n' ' ') == "start step step step step stay end " &&
+    $(jq -r 'select(.index == 2) | .utterance | explode[:2] | join(" ")' "$here/lines") == "62966 983041" ]]
+  check "--text with --out: the list on stdout, and the lines in the file as they were said"
+  icons
+  "$talkover" walk --udid $D --text --out "$here/lines" 2> "$here/err" | head -1 > "$here/out"
+  [[ ${PIPESTATUS[0]} == 1 && $(< "$here/out") == "1. Café 😀" ]] && as_before &&
+    [[ $(jq -r 'select(.type == "end") | .message' "$here/lines") == "The lines could not be written." ]]
+  check "--text and --out into head -1: exit 1, everything back, and the file has its end line"
+  icons
+  /usr/bin/script -q /dev/null "$talkover" walk --udid $D --out "$here/lines" < /dev/null > "$here/out" 2> "$here/err" &&
+    ! grep -q '1\. ' "$here/out" && [[ $(jq -r .type "$here/lines" | tail -1) == end ]]
+  check "--out without --text, in a terminal: the lines go into the file and no list comes"
+  # The function alone: no fake here makes a walk miss a name.
+  listed() { zsh -fc "$(sed -n '/^line() {/,/^}/p' run.sh)"$'\nfor_person=1 text_too=0 page=; line "$1"' - "$1"; }
+  [[ $(listed '{"type":"step","index":6,"utterance":null,"error":"noSpeech","nameNotHeard":true}') == "6. (name not heard: walk again)" &&
+    $(listed '{"type":"step","index":6,"utterance":null,"error":"noSpeech","nameNotHeard":false}') == "6. (no speech)" ]]
+  check "a name that was not heard is told apart from no speech"
+}
+
+a_link() {
+  link="app://a b?x=1&y='2'\"\$(touch $here/ran)\`touch $here/ran\`;é"
+  for mode in "" running brought; do
+    fresh
+    echo com.example.launcher > "$FAKE/top"
+    FAKE_MODE=$mode walk --open "$link" --bundle-id com.example.app && [[ ! -e $here/ran ]] && ! said "stand still" &&
+      [[ $(cat "$FAKE/am") == "$(printf '%s\n' start -W -a android.intent.action.VIEW -d "$link" com.example.app)" ]] && lines .type | grep -q step
+    check "--open: the link as one argument, never as code, and then a walk${mode:+, also when the app runs and gets it: $mode}"
+  done
+  fresh
+  walk --open app://x && [[ $(tail -1 "$FAKE/am") == app://x ]] && said "using com.example.app, the app in front."
+  check "--open without --bundle-id: no empty argument"
+  fresh
+  walk --open app://x --bundle-id "x;touch $here/ran"
+  [[ $? == 2 && ! -e $here/ran && $(tail -1 "$FAKE/am") == "x;touch $here/ran" ]]
+  check "nor is --bundle-id code on the device"
+  cp -R "$work/repo" "$here/" && sed -i '' 's/^link_limit=10/link_limit=2/' "$here/repo/android/run.sh"
+  not_opened() { # how the device behaves, then the words to expect
+    fresh
+    echo com.example.launcher > "$FAKE/top"
+    FAKE_MODE=$1 "$here/repo/bin/talkover" walk --udid $D --open app://x > "$here/out" 2> "$here/err"
+    [[ $? == 2 && ! -s $here/out && ! -e $FAKE/swipes ]] && said "$2" && as_before
+    check "--open, exit 2: $1"
+  }
+  not_opened no-app "The link was not opened. Android says: Error: Activity not started, unable to resolve Intent"
+  not_opened chooser "Several apps can open the link, and Android asks which one"
+  not_opened silent-am "Android says: nothing, within 20 seconds."
+  not_opened no-activity "Android did not say which app opened the link"
+  not_opened new-chooser "Several apps can open the link, and Android asks which one"
+  not_opened running-standard "Stop the app and walk again: adb -s $D shell am force-stop com.example.app"
+  not_opened brought-standard "Stop the app and walk again: adb -s $D shell am force-stop com.example.app"
+  not_opened covered "The link opened com.example.app, but com.android.permissioncontroller is in front on $D now."
+  not_opened no-front "The link opened com.example.app, but com.example.launcher is in front on $D."
+  for mode in moves no-picture late-front; do
+    fresh
+    echo com.example.launcher > "$FAKE/top"
+    FAKE_MODE=$mode "$here/repo/bin/talkover" walk --udid $D --open app://x > "$here/out" 2> "$here/err" && lines .type | grep -q step &&
+      said "The screen did not stand still within 2 seconds after the link."
+    check "--open: a screen that nobody saw standing still is said, and walked: $mode"
+  done
+}
+
+from_the_environment() { # TALKOVER_UDID
+  simulator=AAAAAAAA-0000-0000-0000-00000000000A
+  fresh
+  printf 'R5CT1234\tdevice\n' >> "$FAKE/devices"
+  touch "$FAKE/booted"
+  TALKOVER_UDID=$D "$talkover" walk > "$here/out" 2> "$here/err" && lines .type | grep -q step && said "No --udid: using $D, from TALKOVER_UDID."
+  check "a serial: that device, also with a simulator booted, and named on stderr"
+  TALKOVER_UDID=R5CT1234 "$talkover" doctor --udid $D > "$here/out" 2> "$here/err"; grep -q "$D has" "$here/out" && ! said TALKOVER_UDID
+  check "--udid wins"
+  [[ $(TALKOVER_UDID=$D "$talkover" walk --udid $simulator) == "ios walk --udid $simulator" && $(TALKOVER_UDID=$simulator "$talkover" walk) == "ios walk" ]]
+  check "the UDID of a simulator: iOS"
+  [[ $(TALKOVER_UDID="" "$talkover" walk) == "ios walk" && $(TALKOVER_UDID=5999 "$talkover" walk) == "ios walk" ]]
+  [[ $(TALKOVER_UDID=$D "$talkover" --version) == "ios --version" && $(TALKOVER_UDID=$D "$talkover" --help) == "ios --help" ]]
+  check "and --version and --help stay as they are"
+  [[ $(TALKOVER_UDID="" "$talkover" walk) == "ios walk" && $(TALKOVER_UDID=5999 "$talkover" walk) == "ios walk" ]]
+  check "empty is not set, and what adb does not know goes to iOS, which refuses it"
+  TALKOVER_UDID=emulator-5000 "$talkover" walk > "$here/out" 2> "$here/err"
+  [[ $? == 2 ]] && said "adb cannot use the device emulator-5000"
+  check "a device that is not there is an error, and no other one is taken"
+  fresh
+  TALKOVER_UDID=$simulator "$talkover" walk --android > "$here/out" 2> "$here/err" && lines .type | grep -q step && said "TALKOVER_UDID has a simulator, $simulator"
+  check "--android wins over a simulator, and that is said"
+  fresh
+  rm -f "$FAKE/booted" && TALKOVER_UDID=emulator-5000 "$talkover" walk > "$here/out" 2> "$here/err"
+  [[ $? == 2 && ! -e $FAKE/swipes ]]
+  check "also when no simulator is booted and another emulator runs"
 }
 
 refusals() {
@@ -891,6 +1032,8 @@ refusals() {
   refused 1 "audit works on iOS only." audit --udid $D
   refused 1 "Unknown option on Android: --max-repeats" walk --udid $D --max-repeats 2
   refused 1 "Unknown option on Android: --max-silent" walk --udid $D --max-silent 2
+  refused 1 "Unknown option on Android: --text" doctor --udid $D --text
+  refused 1 "The file for the lines cannot be made: /nonexistent/x" walk --udid $D --text --out /nonexistent/x
   refused 1 "--max-steps has to be a whole number from 1, not 0." walk --udid $D --max-steps 0
   refused 2 "adb cannot use the device emulator-5000" walk --udid emulator-5000
   refused 2 "com.example.other is not in front on $D. com.example.app is." walk --udid $D --bundle-id com.example.other
@@ -961,7 +1104,7 @@ public class JSONObject {
 }
 END
   # Its arguments: most, least, the name of the element, then the notes, each as type:milliseconds, speech:milliseconds:text or
-  # focus:milliseconds:what, with "element" for the one of before, "view" for its view alone, "early" when it was made 200 ms before
+  # focus:milliseconds:what, with "element" for the one of before, "view" for its view alone, "early" when it was made a second before
   # its note, and "none" for nothing.
   cat > "$here/Wait.java" << 'END'
 package dev.talkover.helper;
@@ -975,7 +1118,7 @@ class Wait {
           String[] note = args[i].split(":", 3);
           Thread.sleep(Math.max(0, start + Long.parseLong(note[1]) - System.nanoTime() / 1000000));
           String what = note.length > 2 ? note[2] : "";
-          JSONObject json = new JSONObject().put("text", what).put("made", android.os.SystemClock.uptimeMillis() - (what.equals("early") ? 200 : 0))
+          JSONObject json = new JSONObject().put("text", what).put("made", android.os.SystemClock.uptimeMillis() - (what.equals("early") ? 1000 : 0))
               .put("element", what.equals("element")).put("view", what.equals("element") || what.equals("view"));
           Notes.add(note[0], what.equals("none") ? json : json.put("same", false));
         }
@@ -989,55 +1132,63 @@ class Wait {
     long took = System.nanoTime() / 1000000 - start;
     Notes.Move move = Notes.move(0, true);
     long patience = Notes.patience(move, () -> args[2]);
+    boolean unsaid = move.unsaid;
     // Long after TalkBack came, and long after its last word, it gets no more time.
     move.came = Math.min(move.came, 1);
     long later = Notes.patience(move, () -> args[2]);
     move = Notes.move(0, true);
     move.last = 1;
-    System.out.println(quiet + " " + took + " " + patience + " " + (later + Notes.patience(move, () -> args[2])));
+    later += Notes.patience(move, () -> args[2]);
+    System.out.println(quiet + " " + took + " " + patience + " " + later + " " + unsaid + "," + move.unsaid);
   }
 }
 END
   "$jdk/bin/javac" -d "$here/classes" "$here"/*.java helper/src/dev/talkover/helper/Notes.java 2> "$here/err"
   check "the helper's waiting is built without Android"
   waits() { "$jdk/bin/java" -cp "$here/classes" dev.talkover.helper.Wait "${@:2}" > "$here/$1" 2>&1 & }
-  waits word 4000 0 Pay down:0 up:50 focus:100 speech:200:Pay
-  waits empty 4000 0 $'\nPay' down:0 up:50 focus:100 speech:200:
-  waits none 4000 0 '+' down:0 up:50 focus:100
-  waits least 4000 3000 Pay down:0 up:50 focus:100
-  waits state 4000 0 'Gift wrap' down:0 up:50 focus:100 'speech:200:off. '
-  waits after 4000 3000 'Gift wrap' down:0 up:50 focus:100 'speech:400:Gift-wrap. Switch'
+  waits word 9000 0 Pay down:0 up:50 focus:100 speech:200:Pay
+  waits empty 9000 0 $'\nPay' down:0 up:50 focus:100 speech:200:
+  waits none 9000 0 '+' down:0 up:50 focus:100
+  waits least 9000 3000 Pay down:0 up:50 focus:100
+  waits state 9000 0 'Gift wrap' down:0 up:50 focus:100 'speech:200:off. '
+  wait # five at a time: each is a Java of its own
+  waits after 9000 3000 'Gift wrap' down:0 up:50 focus:100 'speech:400:Gift-wrap. Switch'
   waits most 1300 0 Pay down:0 up:50 focus:100
-  waits hint 4000 0 Pay down:0 speech:50:Pay up:60 focus:400
-  waits again 4000 0 Pay down:0 up:50 focus:100 speech:200:Pay focus:300:element
-  waits same 4000 0 Pay down:0 up:50 focus:100:element
-  waits other 4000 0 Pay down:0 up:50 focus:100:view
-  waits early 4000 0 Pay down:0 up:50 speech:200:Pay focus:300:early
-  waits row 4000 0 Pay down:0 up:50 focus:100 speech:200:Pay focus:300:view
-  waits lost 4000 0 Pay down:0 up:50 focus:100:none
-  waits before 4000 0 Pay focus:0 speech:10:Milk speech:20:Button down:100 up:150 focus:200
+  waits hint 9000 0 Pay down:0 speech:50:Pay up:60 focus:400
+  waits again 9000 0 Pay down:0 up:50 focus:100 speech:200:Pay focus:300:element
+  waits same 9000 0 Pay down:0 up:50 focus:100:element
   wait
+  waits other 9000 0 Pay down:0 up:50 focus:100:view
+  waits early 9000 0 Pay down:0 up:50 speech:200:Pay focus:300:early
+  waits row 9000 0 Pay down:0 up:50 focus:100 speech:200:Pay focus:300:view
+  waits lost 9000 0 Pay down:0 up:50 focus:100:none
+  waits before 9000 0 Pay focus:0 speech:10:Milk speech:20:Button down:100 up:150
+  wait
+  # On a busy Mac each can take a second longer. So "less than" is just below what the mistake would take, or 6000 where
+  # the mistake shows in another way.
   waited() { # which one, what it says, the milliseconds it takes at least and less than, and those TalkBack still gets
     local quiet took patience later
-    read -r quiet took patience later < "$here/$1"
+    read -r quiet took patience later _ < "$here/$1"
     [[ $quiet == "$2" && $patience == "$5" && $later == 0 ]] && ((took >= $3 && took < $4))
     check "$6: $quiet after $took ms, then $patience"
   }
-  waited word true 1200 1900 0 "a word ends the wait a second later"
-  waited empty true 2700 3400 15000 "the empty text of a finger that stops TalkBack is no word"
-  waited none true 2600 3300 0 "an element without a name gets no more time"
-  waited least true 3100 3800 15000 "a move without a word waits as long as it is told"
-  waited state true 1200 1900 2500 "a state is not the name"
-  waited after true 1400 2100 0 "the name ends the longer wait"
-  waited most false 1300 2000 15000 "an end before TalkBack was quiet is told"
-  waited hint true 2900 3600 15000 "nor is a hint that comes before the next element a word of it"
-  waited again true 1300 2000 0 "an element that is named again after its words has them"
-  waited same true 2600 3300 0 "the element of before gets no more time"
-  waited other true 2600 3300 15000 "a view that a list uses again for another row does"
-  waited early true 1300 2000 0 "words that come before the note of their element, but after it was made, are its own"
-  waited row true 1300 2000 0 "also when only its view is known to be the same"
-  waited lost true 2600 3300 0 "an element that cannot be told gets no more time"
-  waited before true 2700 3400 15000 "words from before the finger do not count"
+  waited word true 1200 2600 0 "a word ends the wait a second later"
+  waited empty true 2700 6000 15000 "the empty text of a finger that stops TalkBack is no word"
+  waited none true 2600 6000 0 "an element without a name gets no more time"
+  waited least true 3100 6000 15000 "a move without a word waits as long as it is told"
+  waited state true 1200 2600 2500 "a state is not the name"
+  waited after true 1400 3300 0 "the name ends the longer wait"
+  waited most false 1300 2500 15000 "an end before TalkBack was quiet is told"
+  waited hint true 2900 6000 15000 "nor is a hint that comes before the next element a word of it"
+  waited again true 1300 2700 0 "an element that is named again after its words has them"
+  waited same true 2600 6000 0 "the element of before gets no more time"
+  waited other true 2600 6000 15000 "a view that a list uses again for another row does"
+  waited early true 1300 2700 0 "words that come before the note of their element, but after it was made, are its own"
+  waited row true 1300 2700 0 "also when only its view is known to be the same"
+  waited lost true 2600 6000 0 "an element that cannot be told gets no more time"
+  waited before true 2650 6000 0 "words from before the finger do not count"
+  [[ $(for one in least empty word state none same; do cut -d ' ' -f 5 "$here/$one"; done | tr '\n' ' ') == "true,true true,true false,false false,false false,false false,false " ]]
+  check "a name was not heard without a word, also when time is up; not after a state, without a name, or on the element of before"
 }
 
 which_run() {
@@ -1099,7 +1250,7 @@ which_run() {
 }
 
 # The groups side by side, each with its own folder, and what they print one after the other.
-groups=(goes_back broken_off old_values by_hand the_lines the_first late_ones the_screen more_lines refusals the_build the_wait which_run)
+groups=(goes_back broken_off old_values by_hand the_lines the_first late_ones the_screen more_lines a_link from_the_environment refusals the_build the_wait which_run)
 for group in "${groups[@]}"; do
   mkdir "$work/$group"
   (trap - EXIT; here=$work/$group; : > "$here/err"; $group; exit $failed) > "$work/$group.log" 2>&1 &
